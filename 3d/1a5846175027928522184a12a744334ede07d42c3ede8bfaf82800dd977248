@@ -1,0 +1,33 @@
+src-tauri/Cargo.toml
+  s_8a7f800409e859::t_3083e442aad2c4 3
+src-tauri/tauri.conf.json
+  s_8a7f800409e859::t_3083e442aad2c4 4
+package.json
+  s_8a7f800409e859::t_3083e442aad2c4 3
+src-tauri/Cargo.lock
+  s_2fa4ab20e51d6b::t_6ccaa5eaabee52 2346
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3d1a5846175027928522184a12a744334ede07d42c3ede8bfaf82800dd977248",
+  "prompts": {},
+  "sessions": {
+    "s_2fa4ab20e51d6b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28b3a-cc49-78f0-a2bf-ce250bf2994e",
+        "model": "unknown"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
