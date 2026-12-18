@@ -89,6 +89,7 @@
   .pack-feed-short-label { display: inline; }
   .pack-feed-date { display: none; }
   .pack-feed-tab { padding-inline: 0.35rem; }
+  .pack-feed-personal-filter-icon { display: none; }
 }
 
 .pack-feed-labels {
@@ -97,4 +98,14 @@
 
 @container (min-width: 600px) {
   .pack-feed-labels { display: flex; }
+}
+
+.pack-feed-personal-filter {
+  max-inline-size: 50%;
+  flex-shrink: 0;
+}
+
+.pack-feed-personal-filter[data-filtered='true'] {
+  background: var(--accent);
+  color: var(--live);
 }

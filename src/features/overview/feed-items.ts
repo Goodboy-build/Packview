@@ -11,6 +11,7 @@ export interface FeedItem {
   url: string
   body: string | null
   author: string | null
+  assignees?: readonly string[]
   authorAvatarUrl?: string | null
   repositoryId?: number
   headSha?: string
@@ -110,6 +111,23 @@ export function collectFeedItems(snapshots: readonly RepositorySnapshot[]): Feed
     timestamp: Date.parse(item.updatedAt) || 0
   })).sort((left, right) => right.timestamp - left.timestamp || left.item.id.localeCompare(right.item.id))
     .map(({ item }) => item)
+}
+
+export type PersonalFeedMode = 'all' | 'my-work'
+
+export function filterPersonalFeed(items: readonly FeedItem[], mode: PersonalFeedMode, login: string | null | undefined) {
+  if (mode === 'all') {
+    return items
+  }
+
+  if (!login) {
+    return []
+  }
+
+  const viewer = login.toLowerCase()
+  return items.filter(item => (item.kind === 'issue'
+    && item.assignees?.some(assignee => assignee.toLowerCase() === viewer))
+    || (item.kind === 'pull' && item.author?.toLowerCase() === viewer))
 }
 
 export type FeedState = 'all' | 'open' | 'closed'

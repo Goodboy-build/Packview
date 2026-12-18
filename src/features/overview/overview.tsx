@@ -13,13 +13,17 @@ import { samePullCheckVersion, type VisiblePullCheck } from '@/features/reposito
 
 import { dashboardAlertStatus, type ScopedAlertStatus } from './dashboard-alert-status'
 import { formatFeedDate } from './feed-format'
-import { countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, kindNames, searchFeed } from './feed-items'
+import { countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, filterPersonalFeed, kindNames, type PersonalFeedMode, searchFeed } from './feed-items'
 import { FeedStatus } from './feed-status'
+import { hasIncompletePersonalActivity, PersonalFeedFilter, supportsPersonalFilter } from './personal-feed-filter'
 import { PullRequestChecks } from './pull-request-checks'
 import { useVisiblePullRows } from './use-visible-pull-rows'
 
 interface OverviewProps {
   items: readonly FeedItem[]
+  currentLogin?: string | null
+  currentLoginStatus?: 'checking' | 'available' | 'unavailable' | 'stale'
+  participantStatus?: 'loading' | 'unavailable' | 'complete'
   alertsStatus?: readonly ScopedAlertStatus[]
   allRepositoriesExcluded?: boolean
   initialSync?: 'queued' | 'syncing' | null
@@ -74,10 +78,14 @@ const states = [
 
 const pageSize = 100
 
-export function Overview({ items, alertsStatus, allRepositoriesExcluded, initialSync, selectedItemId, onSelect, onVisiblePullChecks, loadingPullChecks }: OverviewProps) {
+export function Overview({
+  items, currentLogin = null, currentLoginStatus, participantStatus, alertsStatus, allRepositoriesExcluded, initialSync,
+  selectedItemId, onSelect, onVisiblePullChecks, loadingPullChecks
+}: OverviewProps) {
   const pendingInitialSync = items.length === 0 ? initialSync : null
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
+  const [personalMode, setPersonalMode] = useState<PersonalFeedMode>('all')
   const [kind, setKind] = useState<FeedKind | 'all'>('all')
   const [state, setState] = useState<FeedState>('all')
   const [page, setPage] = useState(0)
@@ -87,9 +95,19 @@ export function Overview({ items, alertsStatus, allRepositoriesExcluded, initial
   const focusCategory = useRef<FeedKind | null>(null)
   const previousSelection = useRef<string | null>(null)
   const hasStateFilter = kind === 'issue' || kind === 'pull'
+  const stateFilter = hasStateFilter ? state : 'all'
+
+  const personalItems = useMemo(() => filterPersonalFeed(items, personalMode, currentLogin),
+    [items, personalMode, currentLogin])
+
   const filtered = useMemo(
-    () => searchFeed(items, deferredQuery, kind, hasStateFilter ? state : 'all'),
-    [items, deferredQuery, kind, hasStateFilter, state]
+    () => searchFeed(personalItems, deferredQuery, kind, stateFilter),
+    [personalItems, deferredQuery, kind, stateFilter]
+  )
+
+  const incompletePersonalActivity = useMemo(
+    () => personalMode === 'my-work' && Boolean(currentLogin) && hasIncompletePersonalActivity(items, deferredQuery, kind, stateFilter),
+    [currentLogin, deferredQuery, items, kind, personalMode, stateFilter]
   )
 
   const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
@@ -99,7 +117,19 @@ export function Overview({ items, alertsStatus, allRepositoriesExcluded, initial
   useVisiblePullRows(scroll, visible, selectedItemId, !allRepositoriesExcluded, onVisiblePullChecks)
   const alertStatus = dashboardAlertStatus(alertsStatus)
   const alertsDisabled = kind === 'alert' && alertStatus === 'disabled'
-  const noActivityMessage = query.trim() ? 'No matching activity' : 'No activity in this view'
+  const hasActivityFilters = Boolean(query.trim()) || personalMode !== 'all'
+  let noActivityMessage = hasActivityFilters ? 'No matching activity' : 'No activity in this view'
+  if (incompletePersonalActivity) {
+    noActivityMessage = 'Personal activity is incomplete'
+  }
+
+  let participantNote = 'Assignment details may appear after the repository syncs.'
+  if (participantStatus === 'loading') {
+    participantNote = 'Loading assignment details…'
+  } else if (participantStatus === 'unavailable') {
+    participantNote = 'Assignment details could not be loaded. Sync the repository to try again.'
+  }
+
   const hasInaccessibleAlerts = alertsStatus?.some(status => status.availability === 'inaccessible') ?? false
   const alertAccessNote = alertStatus === 'unavailable'
     ? 'GitHub does not provide access to Dependabot alerts for this view.'
@@ -112,7 +142,7 @@ export function Overview({ items, alertsStatus, allRepositoriesExcluded, initial
     && !deferredQuery.trim() && !selectedItemId && !pendingInitialSync && hasDashboardData
 
   let resultsTitle = `${filtered.length.toLocaleString()} ${filtered.length === 1 ? 'result' : 'results'}`
-  if (showDashboard) {
+  if (showDashboard && personalMode === 'all') {
     resultsTitle = 'Activity feed'
   } else if (kind === 'alert' && hasInaccessibleAlerts && alertStatus === 'unavailable') {
     resultsTitle = 'Alerts unavailable'
@@ -124,7 +154,21 @@ export function Overview({ items, alertsStatus, allRepositoriesExcluded, initial
     resultsTitle = pendingInitialSync === 'queued' ? 'Waiting for first sync' : 'First sync in progress'
   }
 
-  const counts = useMemo(() => countFeedItems(items, kind, state), [items, kind, state])
+  const counts = useMemo(() => {
+    const personalCounts = countFeedItems(personalItems, kind, stateFilter)
+    if (personalItems === items) {
+      return personalCounts
+    }
+
+    const allCounts = countFeedItems(items, kind, state)
+    for (const { id } of categories) {
+      if (!supportsPersonalFilter(id, personalMode)) {
+        personalCounts[id] = allCounts[id]
+      }
+    }
+
+    return personalCounts
+  }, [items, kind, personalItems, personalMode, state, stateFilter])
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -158,6 +202,15 @@ export function Overview({ items, alertsStatus, allRepositoriesExcluded, initial
 
   function navigateFromDashboard(nextKind: FeedKind, nextState = defaultFeedState(nextKind)) {
     focusCategory.current = nextKind
+    setPersonalMode('all')
+    selectCategory(nextKind, nextState)
+  }
+
+  function selectCategory(nextKind: FeedKind | 'all', nextState = defaultFeedState(nextKind)) {
+    if (!supportsPersonalFilter(nextKind, personalMode)) {
+      setPersonalMode('all')
+    }
+
     setKind(nextKind)
     setState(nextState)
     changePage(0)
@@ -192,37 +245,50 @@ export function Overview({ items, alertsStatus, allRepositoriesExcluded, initial
       aria-label='Repository activity'
     >
       <div className='pack-feed-tools flex flex-col gap-2.5 border-b border-border p-3'>
-        <div className='relative flex items-center'>
-          <Search
-            aria-hidden='true'
-            className='pointer-events-none absolute left-2.5 size-4 text-muted-foreground'
-          />
-          <Input
-            ref={search}
-            className='pack-feed-search h-8 w-full rounded-md border border-border pl-8 pr-10 text-[13px]'
-            aria-label='Search repository activity'
-            placeholder='Search repository activity…'
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              changePage(0)
-            }}
-          />
-          {query
-            ? (
-              <Button
-                className='pack-feed-control absolute right-1.5 grid size-6 place-items-center rounded'
-                aria-label='Clear search'
-                onClick={() => {
-                  setQuery('')
-                  changePage(0)
-                  search.current?.focus()
-                }}
-              >
-                <X className='size-3.5' />
-              </Button>
-            )
-            : <kbd className='pointer-events-none absolute right-2 text-[10px] text-muted-foreground'>⌘F</kbd>}
+        <div className='flex items-center gap-2'>
+          <div className='relative flex min-w-0 flex-1 items-center'>
+            <Search
+              aria-hidden='true'
+              className='pointer-events-none absolute left-2.5 size-4 text-muted-foreground'
+            />
+            <Input
+              ref={search}
+              className='pack-feed-search h-8 w-full rounded-md border border-border pl-8 pr-10 text-[13px]'
+              aria-label='Search repository activity'
+              placeholder='Search repository activity…'
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                changePage(0)
+              }}
+            />
+            {query
+              ? (
+                <Button
+                  className='pack-feed-control absolute right-1.5 grid size-6 place-items-center rounded'
+                  aria-label='Clear search'
+                  onClick={() => {
+                    setQuery('')
+                    changePage(0)
+                    search.current?.focus()
+                  }}
+                >
+                  <X className='size-3.5' />
+                </Button>
+              )
+              : <kbd className='pointer-events-none absolute right-2 text-[10px] text-muted-foreground'>⌘F</kbd>}
+          </div>
+          {(kind === 'all' || hasStateFilter) && (
+            <PersonalFeedFilter
+              value={personalMode}
+              currentLogin={currentLogin}
+              currentLoginStatus={currentLoginStatus}
+              onChange={mode => {
+                setPersonalMode(mode)
+                changePage(0)
+              }}
+            />
+          )}
         </div>
         <div
           role='group'
@@ -241,11 +307,10 @@ export function Overview({ items, alertsStatus, allRepositoriesExcluded, initial
                 aria-label={showCount ? `${label} (${counts[id]})` : label}
                 onClick={() => {
                   if (kind !== id) {
-                    setKind(id)
-                    setState(defaultFeedState(id))
+                    selectCategory(id)
+                  } else {
+                    changePage(0)
                   }
-
-                  changePage(0)
                 }}
               >
                 <Icon
@@ -308,6 +373,9 @@ export function Overview({ items, alertsStatus, allRepositoriesExcluded, initial
           <p className='border-b border-border px-3 py-2 text-xs text-muted-foreground'>
             {alertAccessNote}
           </p>
+        )}
+        {visible.length > 0 && incompletePersonalActivity && (
+          <p className='border-b border-border px-3 py-2 text-xs text-muted-foreground'>{participantNote}</p>
         )}
         {visible.length
           ? (
@@ -411,7 +479,15 @@ export function Overview({ items, alertsStatus, allRepositoriesExcluded, initial
                     <p className='text-sm font-medium'>
                       {alertsDisabled ? 'Dependabot alerts are disabled in this view.' : noActivityMessage}
                     </p>
-                    {!alertsDisabled && query.trim() && <p className='text-xs text-muted-foreground'>Try another search or change the filters.</p>}
+                    {incompletePersonalActivity
+                      ? <p className='text-xs text-muted-foreground'>{participantNote}</p>
+                      : !alertsDisabled && hasActivityFilters && (
+                        <p className='text-xs text-muted-foreground'>
+                          {personalMode !== 'all' && !currentLogin
+                            ? 'Sign in with GitHub CLI to use personal filters.'
+                            : 'Change the filters to see more activity.'}
+                        </p>
+                      )}
                   </>
                 )}
             </div>

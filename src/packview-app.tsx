@@ -255,6 +255,9 @@ export function App() {
                 <Overview
                   items={items}
                   selectedItemId={selected?.id ?? null}
+                  currentLogin={workspace.githubIdentity.login}
+                  currentLoginStatus={workspace.githubIdentity.status}
+                  participantStatus={workspace.participantStatus(visible)}
                   initialSync={initialSync}
                   allRepositoriesExcluded={active === null && scope.length > 0 && visible.length === 0}
                   alertsStatus={scopedAlertStatuses(visible, workspace.syncErrors).map((status, index) => ({

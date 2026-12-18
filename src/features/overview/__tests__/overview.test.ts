@@ -2,7 +2,10 @@ import { type ComponentProps,createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
+import type { FeedItem } from '../feed-items'
+
 import { Overview } from '../overview'
+import { hasIncompletePersonalActivity, supportsPersonalFilter } from '../personal-feed-filter'
 
 function renderOverview(props: Partial<ComponentProps<typeof Overview>> = {}) {
   return renderToStaticMarkup(createElement(Overview, {
@@ -35,6 +38,66 @@ it('explains how to restore repositories to the combined view', () => {
   expect(markup).toContain('No repositories included')
   expect(markup).toContain('Include in All repositories')
   expect(markup).not.toContain('Search repository activity')
+  expect(markup).not.toContain('Personal activity')
+})
+
+describe('overview personal filters', () => {
+  it('exposes the personal filter menu next to search with Everyone selected by default', () => {
+    const markup = renderOverview({ currentLogin: 'octocat' })
+    expect(markup).toContain('aria-label="Personal activity: Everyone"')
+    expect(markup).toContain('aria-haspopup="menu"')
+    expect(markup.indexOf('Search repository activity')).toBeLessThan(markup.indexOf('Personal activity: Everyone'))
+  })
+
+  it('preserves access to personal filter sign-in guidance when the login is unknown', () => {
+    const markup = renderOverview({ currentLogin: null })
+    expect(markup).toContain('aria-label="Personal activity: Everyone"')
+  })
+
+  it('keeps only applicable personal filters when changing activity type', () => {
+    expect(supportsPersonalFilter('all', 'my-work')).toBe(true)
+    expect(supportsPersonalFilter('issue', 'my-work')).toBe(true)
+    expect(supportsPersonalFilter('pull', 'my-work')).toBe(true)
+    expect(supportsPersonalFilter('release', 'my-work')).toBe(false)
+    expect(supportsPersonalFilter('alert', 'all')).toBe(true)
+  })
+
+  it('distinguishes unfilled participant details from known empty lists in the current results', () => {
+    const pull: FeedItem = {
+      id: 'acme/demo:pull:5',
+      kind: 'pull',
+      number: 5,
+      repo: 'acme/demo',
+      title: 'Update the docs',
+      url: '',
+      body: null,
+      author: 'octocat',
+      labels: [],
+      state: 'open',
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:00:00Z',
+      tag: null,
+      severity: null
+    }
+
+    expect(hasIncompletePersonalActivity([pull], '', 'all', 'open')).toBe(false)
+
+    const issue: FeedItem = {
+      ...pull,
+      id: 'acme/demo:issue:5',
+      kind: 'issue'
+    }
+
+    expect(hasIncompletePersonalActivity([issue, pull], '', 'all', 'open')).toBe(true)
+    expect(hasIncompletePersonalActivity([issue, pull], '', 'issue', 'open')).toBe(true)
+    expect(hasIncompletePersonalActivity([issue, pull], '', 'pull', 'open')).toBe(false)
+    expect(hasIncompletePersonalActivity([issue], 'different title', 'all', 'open')).toBe(false)
+    expect(hasIncompletePersonalActivity([issue], '', 'issue', 'closed')).toBe(false)
+    expect(hasIncompletePersonalActivity([{
+      ...issue,
+      assignees: []
+    }], '', 'issue', 'open')).toBe(false)
+  })
 })
 
 describe('All activity dashboard', () => {

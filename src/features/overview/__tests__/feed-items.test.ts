@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { RepositorySnapshot } from '@/lib/bindings'
 
-import { collectFeedItems, countFeedItems, defaultFeedState, searchFeed } from '../feed-items'
+import { collectFeedItems, countFeedItems, defaultFeedState, filterPersonalFeed, searchFeed } from '../feed-items'
 
 const status = {
   error: null,
@@ -279,5 +279,71 @@ describe('activity feed', () => {
     expect(searchFeed(items, '', 'issue', 'closed')).toHaveLength(0)
     expect(searchFeed(items, '', 'pull', 'open').map(item => item.state)).toEqual(['draft'])
     expect(searchFeed(items, '', 'pull', 'closed').map(item => item.state)).toEqual(['merged'])
+  })
+})
+
+describe('personal activity feed', () => {
+  it('limits My work to assigned issues and authored PRs, with normal search and state filters', () => {
+    const issues = [
+      {
+        ...common,
+        assignees: ['OcToCaT'],
+        author: 'another-user'
+      },
+      {
+        ...common,
+        number: 42,
+        assignees: ['octocat-team']
+      },
+      {
+        ...common,
+        number: 43
+      },
+      {
+        ...common,
+        number: 45,
+        state: 'CLOSED',
+        assignees: ['octocat']
+      }
+    ]
+
+    const pullRequests = [
+      ...snapshot.pullRequests,
+      {
+        ...snapshot.pullRequests[1],
+        number: 44,
+        author: 'octocat-team',
+        assignees: ['octocat'],
+        requestedReviewers: ['octocat'],
+        reviewersVersion: updatedAt
+      }
+    ]
+
+    const releases = snapshot.releases.map(release => ({
+      ...release,
+      author: 'octocat'
+    }))
+
+    const items = collectFeedItems([{
+      ...snapshot,
+      issues,
+      pullRequests,
+      releases
+    }])
+
+    const myWork = filterPersonalFeed(items, 'my-work', 'OCTOCAT')
+    expect(myWork.map(item => item.id)).toEqual([
+      'acme/store:issue:12', 'acme/store:issue:45', 'acme/store:pull:12', 'acme/store:pull:13'
+    ])
+
+    expect(searchFeed(myWork, 'Improve tests', 'pull', 'open').map(item => item.number)).toEqual([13])
+    expect(searchFeed(myWork, '', 'issue', 'closed').map(item => item.number)).toEqual([45])
+    expect(searchFeed(myWork, '', 'pull', 'closed').map(item => item.number)).toEqual([12])
+    expect(filterPersonalFeed(items, 'my-work', null)).toEqual([])
+  })
+
+  it('returns the original feed for Everyone without a login', () => {
+    const items = collectFeedItems([snapshot])
+    expect(filterPersonalFeed(items, 'all', null)).toBe(items)
   })
 })
