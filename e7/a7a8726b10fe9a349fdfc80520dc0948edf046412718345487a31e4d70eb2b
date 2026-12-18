@@ -1,0 +1,291 @@
+.gitignore
+  s_8a7f800409e859::t_8766c7ba087068 1-6
+LICENSE
+  s_8a7f800409e859::t_9debfbc31153fd 1-22
+components.json
+  s_8a7f800409e859::t_24c90d48835f44 1-21
+docs/usage.md
+  s_8a7f800409e859::t_b4000fa8797ad6 1-49
+eslint-rules/component-props-interface.mjs
+  s_8a7f800409e859::t_45027ba56f0ab9 1-67
+eslint-rules/multiline-object-newline.mjs
+  s_8a7f800409e859::t_a2c76b97ccc0e5 1-30
+index.html
+  s_8a7f800409e859::t_59b8096a812567 1-12
+package.json
+  s_8a7f800409e859::t_2141c95623ff26 1-53
+pnpm-lock.yaml
+  s_8a7f800409e859::t_7b938bb275ede8 1-3969
+pnpm-workspace.yaml
+  s_8a7f800409e859::t_3df59fa68181ea 1-5
+rust-toolchain.toml
+  s_8a7f800409e859::t_d96dec8ade3556 1-3
+src-tauri/Cargo.lock
+  s_8a7f800409e859::t_945861be071f09 1-4422
+src-tauri/Cargo.toml
+  s_8a7f800409e859::t_abeb61288bf133 1-20
+src-tauri/build.rs
+  s_8a7f800409e859::t_c7f6a84a61d130 1-4
+src-tauri/capabilities/macos-titlebar.json
+  s_8a7f800409e859::t_e0161c6a4b70da 1-11
+src-tauri/capabilities/main.json
+  s_8a7f800409e859::t_90f97d299d660b 1-7
+src-tauri/icons/icon.svg
+  s_8a7f800409e859::t_a3df74ce91d13c 1-60
+src-tauri/src/avatars.rs
+  s_8a7f800409e859::t_0c864ae72ca972 1-263
+src-tauri/src/bindings.rs
+  s_8a7f800409e859::t_2fe6b6dfacc1ce 1-51
+src-tauri/src/commands.rs
+  s_8a7f800409e859::t_c554b9b70d5ffa 1-756
+src-tauri/src/commands/fake-gh.sh
+  s_8a7f800409e859::t_189cc8b4e0fdd6 1-182
+src-tauri/src/commands/tests.rs
+  s_8a7f800409e859::t_ef0c8755aa226e 1-486
+src-tauri/src/github.rs
+  s_8a7f800409e859::t_b7fda67b5e230a 1-169
+src-tauri/src/github/batch.rs
+  s_8a7f800409e859::t_ba70b8ab20fe81 1-272
+src-tauri/src/github/ci.rs
+  s_8a7f800409e859::t_03699acd70608a 1-465
+src-tauri/src/github/cli.rs
+  s_8a7f800409e859::t_f18807f51b4411 1-506
+src-tauri/src/github/cli/tests.rs
+  s_8a7f800409e859::t_f53e13dfc12829 1-243
+src-tauri/src/github/conditional.rs
+  s_8a7f800409e859::t_2dcc540e817063 1-562
+src-tauri/src/github/rate_limits.rs
+  s_8a7f800409e859::t_280ea064f8df90 1-33
+src-tauri/src/github/rate_limits/tests.rs
+  s_8a7f800409e859::t_c7c861679db2b9 1-47
+src-tauri/src/github/response.rs
+  s_8a7f800409e859::t_a03193e7bd7054 1-282
+src-tauri/src/github/tests.rs
+  s_8a7f800409e859::t_5b108da4dd21c2 1-194
+src-tauri/src/main.rs
+  s_8a7f800409e859::t_0f07a7b5b8ea3a 1-46
+src-tauri/src/models.rs
+  s_8a7f800409e859::t_a20ff38ed122b1 1-310
+src-tauri/src/settings.rs
+  s_8a7f800409e859::t_cc0ebf3c1df027 1-328
+src-tauri/src/settings/cache.rs
+  s_8a7f800409e859::t_1a3e6882a0e6a1 1-462
+src-tauri/src/settings/tests.rs
+  s_8a7f800409e859::t_f12374357b1b8e 1-305
+src-tauri/src/settings/window_size.rs
+  s_8a7f800409e859::t_85e71eadcd5987 1-156
+src-tauri/src/settings/window_size/tests.rs
+  s_8a7f800409e859::t_4e72ca6c685beb 1-46
+src-tauri/tauri.conf.json
+  s_8a7f800409e859::t_8c4f1710bc6ed2 1-46
+src/assets/paw-on-dark.svg
+  s_8a7f800409e859::t_cd4b3b3ab9bccb 1-35
+src/components/ui/button.tsx
+  s_8a7f800409e859::t_65914f9e80d294 1-45
+src/components/ui/input.tsx
+  s_8a7f800409e859::t_4149f25c4e6a94 1-22
+src/components/ui/tooltip.tsx
+  s_8a7f800409e859::t_f742427ee2df37 1-90
+src/features/dashboard/__tests__/dashboard-summary.test.ts
+  s_8a7f800409e859::t_34a4cfcd27fa21 1-99
+src/features/dashboard/dashboard-summary.ts
+  s_8a7f800409e859::t_644014d572dde0 1-73
+src/features/dashboard/dashboard.css
+  s_8a7f800409e859::t_324114de297315 1-185
+src/features/dashboard/dashboard.tsx
+  s_8a7f800409e859::t_29100751f0fe58 1-201
+src/features/detail/__tests__/author-avatar.test.ts
+  s_8a7f800409e859::t_935a34908b9fa9 1-24
+src/features/detail/__tests__/item-detail.test.ts
+  s_8a7f800409e859::t_ef6f17fa2c0a82 1-96
+src/features/detail/__tests__/label-badge.test.ts
+  s_8a7f800409e859::t_292f7f62a87427 1-94
+src/features/detail/__tests__/markdown.test.ts
+  s_8a7f800409e859::t_df2de46ec245b3 1-94
+src/features/detail/__tests__/vulnerability-panel.test.ts
+  s_8a7f800409e859::t_3f8b94f80a6918 1-77
+src/features/detail/author-avatar.tsx
+  s_8a7f800409e859::t_79d145828adcf3 1-88
+src/features/detail/item-detail.tsx
+  s_8a7f800409e859::t_b030c963135ae7 1-347
+src/features/detail/label-badge.tsx
+  s_8a7f800409e859::t_5e26e479f09df4 1-57
+src/features/detail/markdown.tsx
+  s_8a7f800409e859::t_ed7a1dcd96e123 1-75
+src/features/detail/vulnerability-panel.tsx
+  s_8a7f800409e859::t_696246d038a923 1-92
+src/features/overview/__tests__/dashboard-alert-status.test.ts
+  s_8a7f800409e859::t_77eff3fdba9887 1-51
+src/features/overview/__tests__/feed-items.test.ts
+  s_8a7f800409e859::t_43464f6f2c8dd1 1-248
+src/features/overview/__tests__/overview.test.ts
+  s_8a7f800409e859::t_ba95cb48cf6976 1-62
+src/features/overview/__tests__/pull-request-check-summary.test.ts
+  s_8a7f800409e859::t_7163dc25ff3eeb 1-77
+src/features/overview/__tests__/pull-request-checks.test.ts
+  s_8a7f800409e859::t_7c1c7a49d95f5b 1-42
+src/features/overview/dashboard-alert-status.ts
+  s_8a7f800409e859::t_8a442c11ce7eb2 1-29
+src/features/overview/feed-format.ts
+  s_8a7f800409e859::t_638c21c561bc2f 1-14
+src/features/overview/feed-items.ts
+  s_8a7f800409e859::t_d2c0d418e42153 1-180
+src/features/overview/feed-status.tsx
+  s_8a7f800409e859::t_cc3c9f8ac10cd8 1-59
+src/features/overview/overview.css
+  s_8a7f800409e859::t_72dbbd45170b73 1-100
+src/features/overview/overview.tsx
+  s_8a7f800409e859::t_9f746569f65597 1-445
+src/features/overview/pull-request-check-summary.ts
+  s_8a7f800409e859::t_8a9e7f6b9d41f3 1-113
+src/features/overview/pull-request-checks.tsx
+  s_8a7f800409e859::t_3506210b1a0c6a 1-183
+src/features/overview/use-activity-items.ts
+  s_8a7f800409e859::t_d10e220f8678c2 1-32
+src/features/overview/use-visible-pull-rows.ts
+  s_8a7f800409e859::t_c47b9069ed54c3 1-116
+src/features/repositories/__tests__/alert-status.test.ts
+  s_8a7f800409e859::t_35f4cd92a4d399 1-32
+src/features/repositories/__tests__/detail-split-migration.test.ts
+  s_8a7f800409e859::t_fbcf08a7862365 1-61
+src/features/repositories/__tests__/detail-split-sizing.test.ts
+  s_8a7f800409e859::t_67e23654725bae 1-26
+src/features/repositories/__tests__/initial-sync.test.ts
+  s_8a7f800409e859::t_d83dc5f2746dcf 1-47
+src/features/repositories/__tests__/periodic-refresh.test.ts
+  s_8a7f800409e859::t_ceff397c6d0de0 1-85
+src/features/repositories/__tests__/rate-limit-indicator.test.ts
+  s_8a7f800409e859::t_6140b008c3f767 1-62
+src/features/repositories/__tests__/repository-activity.test.ts
+  s_8a7f800409e859::t_8697bdd09d411e 1-78
+src/features/repositories/__tests__/repository-address.test.ts
+  s_8a7f800409e859::t_a2c14f43ba6d03 1-23
+src/features/repositories/__tests__/repository-catalog.test.ts
+  s_8a7f800409e859::t_1a4fd871fbfd65 1-136
+src/features/repositories/__tests__/repository-delta.test.ts
+  s_8a7f800409e859::t_3616aff1f15985 1-124
+src/features/repositories/__tests__/repository-groups.test.ts
+  s_8a7f800409e859::t_36f97da6e557cc 1-29
+src/features/repositories/__tests__/repository-picker-group.test.ts
+  s_8a7f800409e859::t_f86dfe8340cd5a 1-31
+src/features/repositories/__tests__/repository-refresh.test.ts
+  s_8a7f800409e859::t_1f4997e0f71884 1-61
+src/features/repositories/__tests__/repository-scope.test.ts
+  s_8a7f800409e859::t_f229ce91415236 1-24
+src/features/repositories/__tests__/visible-pull-checks.test.ts
+  s_8a7f800409e859::t_8a026cf4a2378f 1-183
+src/features/repositories/__tests__/workspace-loading-screen.test.ts
+  s_8a7f800409e859::t_61650dfda1cc1b 1-22
+src/features/repositories/__tests__/workspace-sidebar.test.ts
+  s_8a7f800409e859::t_a9faf89a6fad83 1-150
+src/features/repositories/alert-status.ts
+  s_8a7f800409e859::t_500ddbad66d404 1-16
+src/features/repositories/detail-split-migration.ts
+  s_8a7f800409e859::t_412baed59c8458 1-30
+src/features/repositories/detail-split-sizing.ts
+  s_8a7f800409e859::t_7f5258217f0606 1-30
+src/features/repositories/detail-split.tsx
+  s_8a7f800409e859::t_8cf2c29612bac7 1-128
+src/features/repositories/git-icon.tsx
+  s_8a7f800409e859::t_0ddade7082cc91 1-11
+src/features/repositories/initial-sync.ts
+  s_8a7f800409e859::t_058613c26f0459 1-21
+src/features/repositories/periodic-refresh.ts
+  s_8a7f800409e859::t_17f92093608423 1-53
+src/features/repositories/rate-limit-indicator.tsx
+  s_8a7f800409e859::t_cc0dc53124317a 1-141
+src/features/repositories/repository-actions.tsx
+  s_8a7f800409e859::t_72471412f33f26 1-78
+src/features/repositories/repository-activity.ts
+  s_8a7f800409e859::t_971e9fa18ad686 1-28
+src/features/repositories/repository-address.ts
+  s_8a7f800409e859::t_78b5597b7b1a7d 1-10
+src/features/repositories/repository-catalog.ts
+  s_8a7f800409e859::t_b7b4ea4299d4e9 1-119
+src/features/repositories/repository-delta.ts
+  s_8a7f800409e859::t_190d9ddd1cfcb5 1-58
+src/features/repositories/repository-groups.ts
+  s_8a7f800409e859::t_16d48780d331f4 1-53
+src/features/repositories/repository-mark.tsx
+  s_8a7f800409e859::t_b6a90e907d2fb8 1-16
+src/features/repositories/repository-picker-group.tsx
+  s_8a7f800409e859::t_7137e4dbd658b5 1-106
+src/features/repositories/repository-picker.tsx
+  s_8a7f800409e859::t_5c896f8725af76 1-317
+src/features/repositories/repository-refresh.ts
+  s_8a7f800409e859::t_8e0f8ebf6a3adf 1-65
+src/features/repositories/repository-scope.ts
+  s_8a7f800409e859::t_d7f8cd7e0a804d 1-32
+src/features/repositories/sync-status.tsx
+  s_8a7f800409e859::t_bbf6a0be2556d4 1-69
+src/features/repositories/use-rate-limits.ts
+  s_8a7f800409e859::t_48e6905cdd1a1c 1-98
+src/features/repositories/use-workspace.ts
+  s_8a7f800409e859::t_5efddca17c70f5 1-472
+src/features/repositories/visible-pull-checks.ts
+  s_8a7f800409e859::t_5c969b051bd978 1-150
+src/features/repositories/workspace-empty.tsx
+  s_8a7f800409e859::t_4c3195c31e1aec 1-66
+src/features/repositories/workspace-loading-screen.css
+  s_8a7f800409e859::t_458765d87cf8e3 1-100
+src/features/repositories/workspace-loading-screen.tsx
+  s_8a7f800409e859::t_96a29d1530cebf 1-61
+src/features/repositories/workspace-sidebar.tsx
+  s_8a7f800409e859::t_d9679d5c6ef638 1-261
+src/lib/__tests__/avatar-client.test.ts
+  s_8a7f800409e859::t_9b64d4b06029cb 1-48
+src/lib/__tests__/workspace-client.test.ts
+  s_8a7f800409e859::t_87f1b7b3dd82fb 1-29
+src/lib/__tests__/workspace-preferences.test.ts
+  s_8a7f800409e859::t_48792ea341cb26 1-29
+src/lib/avatar-client.ts
+  s_8a7f800409e859::t_d51c2e89e326f1 1-100
+src/lib/bindings.ts
+  s_8a7f800409e859::t_711b21f361ce35 1-43
+src/lib/utils.ts
+  s_8a7f800409e859::t_87d99dbe2c540e 1-6
+src/lib/workspace-preferences.ts
+  s_8a7f800409e859::t_f9ba42a9a47b0a 1-30
+src/main.tsx
+  s_8a7f800409e859::t_2ed5ccbf9e2823 1-16
+src/packview-app.tsx
+  s_8a7f800409e859::t_386bfa18517b59 1-339
+src/styles.css
+  s_8a7f800409e859::t_99f40ee8626dc7 1-86
+src/vite-env.d.ts
+  s_8a7f800409e859::t_d3845f67c0d5e6 1
+tsconfig.json
+  s_8a7f800409e859::t_2d15ebed26988d 1-15
+vite.config.ts
+  s_8a7f800409e859::t_5436e310acc370 1-25
+eslint.config.mjs
+  s_e999de3413c244::t_0cea38cd7bc789 1-126
+src/features/detail/markdown.css
+  s_8a7f800409e859::t_abccc648787211 1-82
+src/lib/workspace-client.ts
+  s_8a7f800409e859::t_329177f2d7941e 1-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e7a7a8726b10fe9a349fdfc80520dc0948edf046412718345487a31e4d70eb2b",
+  "prompts": {},
+  "sessions": {
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_e999de3413c244": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a5c-c273-72b2-b0a4-a6c219ac40c0",
+        "model": "unknown"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
