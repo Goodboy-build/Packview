@@ -39,6 +39,8 @@ fn main() {
             commands::refresh_pull_request_checks,
             commands::refresh_repository_participants,
             commands::remove_repository,
+            commands::load_pull_request_reviews,
+            commands::refresh_pull_request_comments,
             commands::comment_issue,
             commands::open_web_url,
             commands::open_markdown_url,

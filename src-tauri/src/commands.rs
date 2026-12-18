@@ -7,11 +7,13 @@ use crate::{
     },
     models::{
         AlertsAvailability, CheckStatus, IssueComment, PageValidator, ParticipantDelta,
-        ParticipantPatch, PreferenceChange, PullRequest, PullRequestCheckState,
-        PullRequestCheckUpdate, RateLimits, Repository, RepositoryDelta, RepositoryPage,
-        RepositorySnapshot, SyncStatus, Workspace, WorkspacePreferences,
+        ParticipantPatch, PreferenceChange, PullDiscussion, PullRequest, PullRequestCheckState,
+        PullRequestCheckUpdate, PullReviewEntry, RateLimits, Repository, RepositoryDelta,
+        RepositoryPage, RepositorySnapshot, SyncStatus, Workspace, WorkspacePreferences,
     },
-    settings::{DeltaCheckpoint, SettingsStore, SyncCheckpoints, SyncReplacements},
+    settings::{
+        DeltaCheckpoint, DiscussionUpdate, SettingsStore, SyncCheckpoints, SyncReplacements,
+    },
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -742,6 +744,116 @@ pub(crate) async fn remove_repository(
 }
 
 #[tauri::command]
+pub(crate) async fn load_pull_request_reviews(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    number: u64,
+) -> Result<Vec<PullReviewEntry>, String> {
+    let store = store.inner().clone();
+    background(move || {
+        let repository = store.repository(&full_name)?;
+        require_cached_pull_request(&store, &repository, number)?;
+        store.discussion_reviews(&repository, number)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn refresh_pull_request_comments(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    number: u64,
+    known_comment_ids: Option<Vec<u64>>,
+) -> Result<PullDiscussion, String> {
+    let store = store.inner().clone();
+    background(move || {
+        refresh_discussion(
+            &store,
+            &full_name,
+            number,
+            known_comment_ids.unwrap_or_default(),
+        )
+    })
+    .await
+}
+
+fn refresh_discussion(
+    store: &SettingsStore,
+    full_name: &str,
+    number: u64,
+    mut known_comment_ids: Vec<u64>,
+) -> Result<PullDiscussion, String> {
+    let repository = store.repository(full_name)?;
+    require_cached_pull_request(store, &repository, number)?;
+    let started_at = OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .map_err(|error| error.to_string())?;
+    known_comment_ids.sort_unstable();
+    known_comment_ids.dedup();
+    let known_comments = store.discussion_comments(&repository, number, &known_comment_ids)?;
+    let current = github::discussion::repository(&repository.full_name)?;
+    require_repository_identity(&repository, &current)?;
+    let (comments, reviews, line_comments) = std::thread::scope(|scope| {
+        let comments = scope.spawn(|| github::discussion::comments(&repository.full_name, number));
+        let reviews = scope.spawn(|| github::discussion::reviews(&repository.full_name, number));
+        let line_comments =
+            scope.spawn(|| github::discussion::review_comments(&repository.full_name, number));
+        (
+            finish(comments.join()),
+            finish(reviews.join()),
+            finish(line_comments.join()),
+        )
+    });
+    let mut errors = Vec::new();
+    let update = DiscussionUpdate {
+        started_at,
+        comments: discussion_source(comments, "Conversation comments", &mut errors),
+        known_comments,
+        reviews: discussion_source(reviews, "Submitted reviews", &mut errors),
+        line_comments: discussion_source(line_comments, "File comments", &mut errors),
+    };
+
+    // The targeted read never holds the repository lock during network I/O.
+    let lock = store.repository_lock(full_name)?;
+    let _guard = lock.lock().map_err(|error| error.to_string())?;
+    if store.repository(full_name)?.id != repository.id {
+        return Err(repository_mismatch(&repository));
+    }
+    require_cached_pull_request(store, &repository, number)?;
+    let mut discussion = store.save_discussion(&repository, number, update)?;
+    discussion.errors = errors;
+    Ok(discussion)
+}
+
+fn discussion_source<T>(
+    result: Result<T, String>,
+    name: &str,
+    errors: &mut Vec<String>,
+) -> Option<T> {
+    match result {
+        Ok(value) => Some(value),
+        Err(error) => {
+            errors.push(format!("{name}: {error}"));
+            None
+        }
+    }
+}
+
+fn require_cached_pull_request(
+    store: &SettingsStore,
+    repository: &Repository,
+    number: u64,
+) -> Result<(), String> {
+    if number == 0 || store.pull_requests(repository, &[number])?.is_empty() {
+        return Err(format!(
+            "Pull request #{number} is not cached for {}.",
+            repository.full_name
+        ));
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub(crate) async fn comment_issue(
     store: State<'_, SettingsStore>,
     full_name: String,
@@ -777,6 +889,10 @@ fn post_comment(
 
 fn verify_repository(saved: &Repository) -> Result<(), String> {
     let current = github::get_repository(&saved.full_name)?;
+    require_repository_identity(saved, &current)
+}
+
+fn require_repository_identity(saved: &Repository, current: &Repository) -> Result<(), String> {
     if current.id != saved.id || !current.full_name.eq_ignore_ascii_case(&saved.full_name) {
         return Err(repository_mismatch(saved));
     }

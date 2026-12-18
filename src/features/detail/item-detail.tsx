@@ -3,23 +3,26 @@ import { Button } from '@base-ui/react/button'
 import { Dialog } from '@base-ui/react/dialog'
 import { ExternalLink, MessageSquare, X } from 'lucide-react'
 
-import type { IssueComment } from '@/lib/bindings'
+import type { IssueComment, PullReviewEntry } from '@/lib/bindings'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatFeedDate } from '@/features/overview/feed-format'
 import { type FeedItem, kindNames } from '@/features/overview/feed-items'
 import { FeedStatus } from '@/features/overview/feed-status'
+import { workspaceClient } from '@/lib/workspace-client'
 
 import { AuthorAvatar } from './author-avatar'
 import { CopyItemNumber } from './copy-item-number'
 import { LabelBadge } from './label-badge'
 import { Markdown } from './markdown'
+import { discussionTimeline, reviewLabel } from './pull-discussion-data'
 import { VulnerabilityPanel } from './vulnerability-panel'
 
 interface ItemDetailProps {
   item: FeedItem
   modal?: boolean
   comments: readonly IssueComment[]
+  reviews?: readonly PullReviewEntry[]
   commentsLoading?: boolean
   commentsError?: string | null
   canComment: boolean
@@ -29,16 +32,16 @@ interface ItemDetailProps {
 }
 
 export function ItemDetail({
-  item, modal = false, comments, commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onClose
+  item, modal = false, comments, reviews, commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onClose
 }: ItemDetailProps) {
   const close = useRef<HTMLButtonElement>(null)
   const [openError, setOpenError] = useState('')
   const [opening, setOpening] = useState(false)
   const openInProgress = useRef(false)
-  const chronologicalComments = useMemo(
-    () => [...comments].sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt)),
-    [comments]
-  )
+  const entries = useMemo(() => discussionTimeline(comments, reviews ?? []), [comments, reviews])
+  const isPull = item.kind === 'pull'
+  const entryLabel = isPull ? 'entry' : 'comment'
+  const entriesLabel = isPull ? 'entries' : 'comments'
 
   useEffect(() => {
     if (!modal) {
@@ -167,15 +170,15 @@ export function ItemDetail({
           )}
         </div>
         {item.kind === 'alert' && <VulnerabilityPanel item={item} />}
-        {item.kind === 'issue' && (
+        {(item.kind === 'issue' || item.kind === 'pull') && (
           <section
-            aria-label='Issue comments'
+            aria-label={item.kind === 'issue' ? 'Issue comments' : 'Pull request discussion'}
             className='p-4'
           >
-            {chronologicalComments.length > 0 && (
+            {(entries.length > 0 || item.kind === 'pull') && (
               <>
                 <h3
-                  id='issue-comments-title'
+                  id='discussion-title'
                   className='mb-3 inline-flex items-center gap-2 text-sm font-medium'
                 >
                   <MessageSquare
@@ -184,40 +187,41 @@ export function ItemDetail({
                   />
                   Discussion
                   <span className='text-xs font-normal tabular-nums text-muted-foreground'>
-                    {comments.length} {comments.length === 1 ? 'comment' : 'comments'}
+                    {entries.length} {entries.length === 1 ? entryLabel : entriesLabel}
                   </span>
                 </h3>
-                <ol
-                  aria-labelledby='issue-comments-title'
+                {entries.length > 0 && <ol
+                  aria-labelledby='discussion-title'
                   className='mb-4 space-y-3'
                   role='list'
                 >
-                  {chronologicalComments.map(comment => (
+                  {entries.map(entry => (
                     <DiscussionEntry
-                      key={comment.id}
-                      author={comment.author}
-                      avatarUrl={comment.authorAvatarUrl}
-                      createdAt={comment.createdAt}
-                      editedAt={comment.updatedAt}
-                      body={comment.body}
+                      key={entry.id}
+                      entry={entry}
                     />
                   ))}
-                </ol>
+                </ol>}
               </>
             )}
             {commentsLoading && <p
               className='mb-3 text-xs text-muted-foreground'
               role='status'
-            >Loading comments…</p>}
+            >{isPull ? 'Refreshing discussion…' : 'Loading comments…'}</p>}
             {commentsError && <p
               className='mb-3 text-xs text-muted-foreground'
               role='status'
             >{commentsError}</p>}
-            <CommentComposer
-              key={item.id}
-              canComment={canComment}
-              onPostComment={onPostComment}
-            />
+            {item.kind === 'pull' && !entries.length && !commentsLoading && !commentsError && (
+              <p className='text-xs text-muted-foreground'>No discussion yet.</p>
+            )}
+            {item.kind === 'issue' && (
+              <CommentComposer
+                key={item.id}
+                canComment={canComment}
+                onPostComment={onPostComment}
+              />
+            )}
           </section>
         )}
       </div>
@@ -230,7 +234,7 @@ interface AuthorBylineProps {
 }
 
 function AuthorByline({ item }: AuthorBylineProps) {
-  const opening = item.kind === 'issue'
+  const opening = item.kind === 'issue' || item.kind === 'pull'
   const date = opening ? item.createdAt : item.updatedAt
   const author = item.author || (opening ? 'Unknown author' : null)
 
@@ -258,44 +262,78 @@ function AuthorByline({ item }: AuthorBylineProps) {
 }
 
 interface DiscussionEntryProps {
-  author: string | null
-  avatarUrl?: string | null
-  createdAt: string
-  editedAt?: string
-  body: string
+  entry: ReturnType<typeof discussionTimeline>[number]
 }
 
-const DiscussionEntry = memo(function DiscussionEntry({ author, avatarUrl, createdAt, editedAt, body }: DiscussionEntryProps) {
-  const edited = editedAt && Date.parse(editedAt) > Date.parse(createdAt) ? editedAt : null
+const DiscussionEntry = memo(function DiscussionEntry({ entry }: DiscussionEntryProps) {
+  const { author, authorAvatarUrl, createdAt, updatedAt, body, kind, path, line, url } = entry
+  const edited = updatedAt && Date.parse(updatedAt) > Date.parse(createdAt) ? updatedAt : null
+  const [linkError, setLinkError] = useState(false)
+  const fileContext = path && (line === null ? path : `${path}:${line}`)
 
   return (
     <li className='relative flex items-start gap-2.5 not-last:before:absolute not-last:before:top-4 not-last:before:-bottom-3 not-last:before:left-[15px] not-last:before:w-px not-last:before:bg-border'>
       <AuthorAvatar
         login={author}
-        avatarUrl={avatarUrl}
+        avatarUrl={authorAvatarUrl}
         className='relative size-8'
       />
-      <article className='min-w-0 flex-1 rounded-lg border border-border'>
-        <header className='pack-feed-tools flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-t-lg border-b border-border px-3 py-2 text-xs [overflow-wrap:anywhere]'>
+      <article className='min-w-0 flex-1 overflow-hidden rounded-lg border border-border'>
+        <header className='pack-feed-tools flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-3 py-2 text-xs wrap-anywhere'>
           <span className='font-semibold'>{author || 'Unknown author'}</span>
-          <span className='text-muted-foreground'>
-            <time
-              dateTime={createdAt}
-              title={formatFeedDate(createdAt, true)}
-            >{formatFeedDate(createdAt)}</time>
-          </span>
+          {kind === 'review' && (
+            <span className='rounded-full border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground'>
+              {reviewLabel(entry.state)}
+            </span>
+          )}
+          {kind === 'lineComment' && (
+            <span className='text-muted-foreground'>{entry.replyToId ? 'Review reply' : 'Line comment'}</span>
+          )}
+          <time
+            className='text-muted-foreground'
+            dateTime={createdAt}
+            title={formatFeedDate(createdAt, true)}
+          >{formatFeedDate(createdAt)}</time>
           {edited && <span
             className='text-[11px] text-muted-foreground'
             title={formatFeedDate(edited, true)}
           >Edited</span>}
+          {kind !== 'comment' && url && (
+            <Tooltip>
+              <TooltipTrigger
+                render={<Button />}
+                className='pack-feed-control ml-auto grid size-6 shrink-0 place-items-center rounded'
+                aria-label='Open discussion entry in GitHub'
+                onClick={() => {
+                  setLinkError(false)
+                  void workspaceClient.open(url).catch(() => setLinkError(true))
+                }}
+              >
+                <ExternalLink
+                  className='size-3.5'
+                  aria-hidden='true'
+                />
+              </TooltipTrigger>
+              <TooltipContent side='bottom'>Open in GitHub</TooltipContent>
+            </Tooltip>
+          )}
         </header>
-        <div className='px-3 py-2.5'>
-          {body?.trim()
-            ? <Markdown text={body} />
-            : (
-              <p className='text-xs text-muted-foreground'>No description provided.</p>
-            )}
-        </div>
+        {fileContext && (
+          <p className='border-t border-border/70 px-3 py-1.5 text-xs text-muted-foreground wrap-anywhere'>
+            <code>{fileContext}</code>
+          </p>
+        )}
+        {linkError && (
+          <p
+            role='status'
+            className='px-3 py-1 text-xs text-muted-foreground'
+          >Could not open this entry on GitHub.</p>
+        )}
+        {body.trim() && (
+          <div className='border-t border-border px-3 py-2.5'>
+            <Markdown text={body} />
+          </div>
+        )}
       </article>
     </li>
   )

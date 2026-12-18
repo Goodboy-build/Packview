@@ -23,12 +23,12 @@ impl From<ApiRepository> for Repository {
 }
 
 #[derive(Deserialize)]
-struct User {
+pub(super) struct User {
     login: String,
     avatar_url: Option<String>,
 }
 
-fn author_fields(user: Option<User>) -> (Option<String>, Option<String>) {
+pub(super) fn author_fields(user: Option<User>) -> (Option<String>, Option<String>) {
     user.map(|user| (Some(user.login), user.avatar_url))
         .unwrap_or_default()
 }
@@ -274,6 +274,12 @@ pub(super) struct ApiComment {
     user: Option<User>,
     created_at: String,
     updated_at: String,
+}
+
+impl ApiComment {
+    pub(super) fn issue_url(&self) -> &str {
+        &self.issue_url
+    }
 }
 
 impl TryFrom<ApiComment> for IssueComment {

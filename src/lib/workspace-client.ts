@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
-import type { IssueComment, ParticipantDelta, PreferenceChange, PullRequestCheckUpdate, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
+import type { IssueComment, ParticipantDelta, PreferenceChange, PullDiscussion, PullRequestCheckUpdate, PullReviewEntry, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
 
 import { defaultWorkspacePreferences } from './workspace-preferences'
 
@@ -25,6 +25,17 @@ export const workspaceClient = {
     invoke<PullRequestCheckUpdate[]>('refresh_pull_request_checks', {
       fullName,
       numbers
+    }),
+  loadPullReviews: (fullName: string, number: number) =>
+    invoke<PullReviewEntry[]>('load_pull_request_reviews', {
+      fullName,
+      number
+    }),
+  refreshPullDiscussion: (fullName: string, number: number, knownCommentIds: number[]) =>
+    invoke<PullDiscussion>('refresh_pull_request_comments', {
+      fullName,
+      number,
+      knownCommentIds
     }),
   remove: (fullName: string) => invoke<string | null>('remove_repository', { fullName }),
   comment: (fullName: string, number: number, body: string) =>

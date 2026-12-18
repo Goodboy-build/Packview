@@ -24,6 +24,12 @@ export type Alert = { number: number, title: string, packageName: string, ecosys
 
 export type IssueComment = { id: number, issueNumber: number, body: string, url: string, author: string | null, authorAvatarUrl?: string, createdAt: string, updatedAt: string }
 
+export type PullReviewKind = 'review' | 'lineComment'
+
+export type PullReviewEntry = { id: string, kind: PullReviewKind, author: string | null, authorAvatarUrl: string | null, body: string, url: string, createdAt: string, updatedAt: string | null, state: string | null, path: string | null, line: number | null, replyToId: string | null, reviewId: string | null }
+
+export type PullDiscussion = { comments: Array<IssueComment>, removedCommentIds: Array<number>, reviews: Array<PullReviewEntry>, errors: Array<string> }
+
 export type SyncStatus = { lastSyncedAt: string | null, error: string | null }
 
 export type AlertsAvailability = 'unknown' | 'enabled' | 'disabled' | 'inaccessible'

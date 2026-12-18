@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 
 import type { PreferenceChange, RepositorySnapshot, WorkspacePreferences } from '@/lib/bindings'
@@ -9,6 +9,7 @@ import { changePreference, defaultWorkspacePreferences } from '@/lib/workspace-p
 import { migrateLegacyDetailWidth } from './detail-split-migration'
 import { cachedGithubIdentity, createGithubIdentityRefresh } from './github-identity'
 import { type RefreshAttempt, repositoryRefreshAt } from './periodic-refresh'
+import { reconcilePullDiscussionComments } from './pull-discussion-comments'
 import { repositoryAddress } from './repository-address'
 import { mergeRepositoryDelta } from './repository-delta'
 import { nextRepositoryRefreshWave, type RefreshRequest } from './repository-refresh'
@@ -24,6 +25,13 @@ interface PreferencesState {
 export function useWorkspace(activeView: string | null) {
   const viewedRepository = activeView?.includes('/') ? activeView : null
   const [repositories, setRepositories] = useState<RepositorySnapshot[]>([])
+  const currentRepositories = useRef(repositories)
+  const repositoryGenerations = useRef(new Map<string, number>())
+
+  useLayoutEffect(() => {
+    currentRepositories.current = repositories
+  }, [repositories])
+
   const [cliVersion, setCliVersion] = useState<string | null>(null)
   const [preferencesState, setPreferencesState] = useState<PreferencesState>({
     saved: defaultWorkspacePreferences,
@@ -441,6 +449,8 @@ export function useWorkspace(activeView: string | null) {
 
         preferenceQueue.current = removal.catch(() => undefined)
         await removal
+        const key = fullName.toLowerCase()
+        repositoryGenerations.current.set(key, (repositoryGenerations.current.get(key) ?? 0) + 1)
         pendingSyncs.current.delete(fullName)
         lastSyncAttempts.current.delete(fullName)
         setRepositories(current => current.filter(entry => entry.repository.fullName !== fullName))
@@ -451,6 +461,42 @@ export function useWorkspace(activeView: string | null) {
       }
     })
   }
+
+  const refreshPullDiscussion = useCallback(async (fullName: string, number: number) => {
+    const key = fullName.toLowerCase()
+    const original = currentRepositories.current.find(entry => entry.repository.fullName.toLowerCase() === key)
+    if (!original) {
+      throw new Error('The repository is no longer tracked.')
+    }
+
+    const generation = repositoryGenerations.current.get(key)
+    const baseline = new Map(original.comments.filter(comment => comment.issueNumber === number)
+      .map(comment => [comment.id, comment.updatedAt]))
+
+    const discussion = await workspaceClient.refreshPullDiscussion(fullName, number, [...baseline.keys()])
+    if (repositoryGenerations.current.get(key) !== generation
+      || !currentRepositories.current.some(entry => entry.repository.id === original.repository.id && entry.repository.fullName.toLowerCase() === key)) {
+      throw new Error('The repository changed while loading its discussion.')
+    }
+
+    if (discussion.comments.length || discussion.removedCommentIds.length) {
+      setRepositories(current => {
+        if (repositoryGenerations.current.get(key) !== generation) {
+          return current
+        }
+
+        return current.map(entry => entry.repository.id === original.repository.id
+          && entry.repository.fullName.toLowerCase() === key
+          ? {
+            ...entry,
+            comments: reconcilePullDiscussionComments(entry.comments, number, baseline, discussion.comments, discussion.removedCommentIds)
+          }
+          : entry)
+      })
+    }
+
+    return discussion
+  }, [])
 
   async function comment(fullName: string, number: number, body: string) {
     if (repoOperations.current.has(fullName)) {
@@ -486,6 +532,7 @@ export function useWorkspace(activeView: string | null) {
     preferences,
     queued: [...queued.keys()],
     refreshGithubLogin,
+    refreshPullDiscussion,
     remove,
     repositories,
     requestVisiblePullChecks,

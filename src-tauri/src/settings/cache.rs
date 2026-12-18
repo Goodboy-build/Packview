@@ -1,3 +1,5 @@
+mod discussion;
+
 use std::{fs, path::Path, time::Duration};
 
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
@@ -16,6 +18,10 @@ pub(super) use participants::{
     has_pending_participants, participant_candidates, save_participants,
 };
 
+pub(in crate::settings) use discussion::{
+    discussion_comments, discussion_reviews, save_discussion,
+};
+
 type DbResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Clone, Copy)]
@@ -25,6 +31,7 @@ enum Kind {
     Comment,
     Release,
     Alert,
+    PullReviews,
 }
 
 trait Activity: DeserializeOwned + Serialize + Clone {

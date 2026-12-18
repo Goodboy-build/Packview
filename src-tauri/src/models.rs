@@ -199,7 +199,7 @@ pub(crate) struct Alert {
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct IssueComment {
     pub id: u64,
@@ -223,6 +223,43 @@ pub(crate) struct PageValidator {
     #[serde(default)]
     pub item_ids: Vec<u64>,
     pub next_endpoint: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum PullReviewKind {
+    Review,
+    LineComment,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PullReviewEntry {
+    pub id: String,
+    pub kind: PullReviewKind,
+    pub author: Option<String>,
+    pub author_avatar_url: Option<String>,
+    pub body: String,
+    pub url: String,
+    pub created_at: String,
+    pub updated_at: Option<String>,
+    pub state: Option<String>,
+    pub path: Option<String>,
+    pub line: Option<u64>,
+    pub reply_to_id: Option<String>,
+    pub review_id: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PullDiscussion {
+    pub comments: Vec<IssueComment>,
+    pub removed_comment_ids: Vec<u64>,
+    pub reviews: Vec<PullReviewEntry>,
+    pub errors: Vec<String>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]

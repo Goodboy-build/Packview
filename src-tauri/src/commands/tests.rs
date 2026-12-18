@@ -402,6 +402,108 @@ fn workspace_lifecycle_with_fake_cli() {
     assert_eq!(request_count("pull-baseline-requests"), 1);
     assert_eq!(request_count("ci-requests"), 4);
 
+    let checkpoints = reopened.cache_for_sync("acme/demo").unwrap().sync;
+    assert!(refresh_discussion(&reopened, "acme/untracked", 5, vec![]).is_err());
+    assert!(refresh_discussion(&reopened, "acme/demo", 3, vec![]).is_err());
+    assert_eq!(request_count("discussion-comments"), 0);
+
+    let discussion = refresh_discussion(&reopened, "ACME/Demo", 5, vec![]).unwrap();
+    assert!(discussion.errors.is_empty());
+    assert_eq!(discussion.comments.len(), 1);
+    assert_eq!(discussion.comments[0].issue_number, 5);
+    assert_eq!(discussion.comments[0].body, "Latest conversation comment");
+    assert_eq!(discussion.reviews[0].id, "review:31");
+    assert_eq!(discussion.reviews[1].id, "review-comment:31");
+
+    fs::write(directory.join("discussion-older"), "").unwrap();
+    fs::write(directory.join("discussion-review-changed"), "").unwrap();
+    fs::write(directory.join("discussion-line-fail"), "").unwrap();
+    let partial = refresh_discussion(&reopened, "acme/demo", 5, vec![]).unwrap();
+    assert_eq!(partial.errors.len(), 1);
+    assert!(partial.errors[0].starts_with("File comments:"));
+    assert_eq!(partial.comments[0].body, "Latest conversation comment");
+    assert_eq!(partial.reviews[0].body, "Updated submitted review");
+    assert_eq!(partial.reviews[1].body, "Inline feedback");
+
+    let cold = SettingsStore::new(directory.join(".packview"));
+    let cached_reviews = cold.discussion_reviews(&repo, 5).unwrap();
+    assert_eq!(cached_reviews.len(), 2);
+    assert!(cold.discussion_reviews(&repo, 3).unwrap().is_empty());
+    assert_eq!(cached_reviews[0].body, "Updated submitted review");
+    assert_eq!(cached_reviews[1].body, "Inline feedback");
+    let late = cold
+        .save_discussion(
+            &repo,
+            5,
+            DiscussionUpdate {
+                started_at: "2020-01-01T00:00:00Z".into(),
+                comments: Some(Vec::new()),
+                known_comments: vec![discussion.comments[0].clone()],
+                reviews: Some(Vec::new()),
+                line_comments: Some(Vec::new()),
+            },
+        )
+        .unwrap();
+    assert_eq!(late.reviews.len(), 2);
+    assert!(late.removed_comment_ids.is_empty());
+
+    fs::write(directory.join("discussion-comments-fail"), "").unwrap();
+    let offline = refresh_discussion(&reopened, "acme/demo", 5, vec![31]).unwrap();
+    assert!(offline.comments.is_empty());
+    assert!(offline.removed_comment_ids.is_empty());
+    assert!(offline
+        .errors
+        .iter()
+        .any(|error| error.starts_with("Conversation comments:")));
+    let workspace = cold.load_workspace().unwrap();
+    assert!(workspace.repositories[0]
+        .comments
+        .iter()
+        .any(|comment| comment.issue_number == 5 && comment.body == "Latest conversation comment"));
+    fs::remove_file(directory.join("discussion-comments-fail")).unwrap();
+    let baseline = cold.discussion_comments(&repo, 5, &[31]).unwrap();
+    let mut concurrently_updated = baseline[0].clone();
+    concurrently_updated.body = "Updated during refresh".into();
+    cold.save_comment(&repo, &concurrently_updated).unwrap();
+    let merge = cold
+        .save_discussion(
+            &repo,
+            5,
+            DiscussionUpdate {
+                started_at: OffsetDateTime::now_utc().format(&Rfc3339).unwrap(),
+                comments: Some(Vec::new()),
+                known_comments: baseline,
+                reviews: None,
+                line_comments: None,
+            },
+        )
+        .unwrap();
+    assert!(merge.removed_comment_ids.is_empty());
+    assert_eq!(
+        cold.discussion_comments(&repo, 5, &[31]).unwrap(),
+        [concurrently_updated]
+    );
+
+    fs::write(directory.join("discussion-comments-empty"), "").unwrap();
+    let deleted = refresh_discussion(&reopened, "acme/demo", 5, vec![31, 31, comment.id]).unwrap();
+    assert!(deleted.comments.is_empty());
+    assert_eq!(deleted.removed_comment_ids, [31]);
+    let workspace = cold.load_workspace().unwrap();
+    let comments = &workspace.repositories[0].comments;
+    assert!(!comments.iter().any(|entry| entry.id == 31));
+    assert!(comments
+        .iter()
+        .any(|entry| entry.id == comment.id && entry.issue_number == 3));
+    let after_discussion = reopened.cache_for_sync("acme/demo").unwrap().sync;
+    assert_eq!(
+        after_discussion.comments.last_started_at,
+        checkpoints.comments.last_started_at
+    );
+    assert_eq!(
+        after_discussion.comments.validators,
+        checkpoints.comments.validators
+    );
+
     fs::write(directory.join("replaced"), "").unwrap();
     service.prepare(std::slice::from_ref(&repo));
     let identities = request_count("identity-requests");
@@ -414,6 +516,11 @@ fn workspace_lifecycle_with_fake_cli() {
         .unwrap_err()
         .contains("different repository"));
     assert_eq!(request_count("identity-requests"), identities + 1);
+    let discussions = request_count("discussion-comments");
+    assert!(refresh_discussion(&reopened, "acme/demo", 5, vec![])
+        .unwrap_err()
+        .contains("different repository"));
+    assert_eq!(request_count("discussion-comments"), discussions);
     let foreign = refresh_checks(&reopened, "acme/demo", vec![5]).unwrap();
     assert!(matches!(foreign[0].checks.status, CheckStatus::Unavailable));
     assert_eq!(foreign[0].checks.jobs[0].name, "unit");

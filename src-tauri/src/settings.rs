@@ -1,6 +1,7 @@
 use crate::models::{
     Issue, IssueComment, PageValidator, ParticipantCandidate, ParticipantPatch, PreferenceChange,
-    PullRequest, Repository, RepositoryDelta, RepositorySnapshot, Workspace, WorkspacePreferences,
+    PullDiscussion, PullRequest, PullReviewEntry, Repository, RepositoryDelta, RepositorySnapshot,
+    Workspace, WorkspacePreferences,
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{
@@ -60,6 +61,14 @@ pub(crate) struct DeltaCheckpoint {
 pub(crate) struct SyncReplacements {
     pub releases: bool,
     pub alerts: bool,
+}
+
+pub(crate) struct DiscussionUpdate {
+    pub started_at: String,
+    pub comments: Option<Vec<IssueComment>>,
+    pub known_comments: Vec<IssueComment>,
+    pub reviews: Option<Vec<PullReviewEntry>>,
+    pub line_comments: Option<Vec<PullReviewEntry>>,
 }
 
 impl SettingsStore {
@@ -165,6 +174,39 @@ impl SettingsStore {
 
     pub fn save_comment(&self, repository: &Repository, item: &IssueComment) -> Result<(), String> {
         self.with_database(|connection| cache::save_comment(connection, repository, item))
+    }
+
+    pub fn discussion_comments(
+        &self,
+        repository: &Repository,
+        number: u64,
+        known_ids: &[u64],
+    ) -> Result<Vec<IssueComment>, String> {
+        if known_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.with_database(|connection| {
+            cache::discussion_comments(connection, repository, number, known_ids)
+        })
+    }
+
+    pub fn discussion_reviews(
+        &self,
+        repository: &Repository,
+        number: u64,
+    ) -> Result<Vec<PullReviewEntry>, String> {
+        self.with_database(|connection| cache::discussion_reviews(connection, repository, number))
+    }
+
+    pub fn save_discussion(
+        &self,
+        repository: &Repository,
+        number: u64,
+        update: DiscussionUpdate,
+    ) -> Result<PullDiscussion, String> {
+        self.with_database(|connection| {
+            cache::save_discussion(connection, repository, number, update)
+        })
     }
 
     pub fn participant_candidates(

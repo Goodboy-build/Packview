@@ -105,6 +105,40 @@ case "$endpoint" in
             echo '[{"number":3,"title":"Bug","body":null,"state":"open","html_url":"https://github.com/acme/demo/issues/3","user":null,"labels":[],"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","closed_at":null}]'
         fi
         ;;
+    repos/acme/demo/issues/5/comments\?*)
+        echo "$endpoint" >> "$PATH/discussion-comments"
+        if [ -f "$PATH/discussion-comments-fail" ]; then
+            echo 'gh: upstream error (HTTP 500)' >&2
+            exit 1
+        fi
+        if [ -f "$PATH/discussion-comments-empty" ]; then
+            echo '[]'
+            exit
+        fi
+        body='Latest conversation comment'
+        updated='2026-03-01T10:00:00Z'
+        if [ -f "$PATH/discussion-older" ]; then
+            body='Old conversation comment'
+            updated='2026-02-28T10:00:00Z'
+        fi
+        printf '[{"id":31,"issue_url":"https://api.github.com/repos/acme/demo/issues/5","html_url":"https://github.com/acme/demo/pull/5#issuecomment-31","body":"%s","created_at":"2026-02-28T09:00:00Z","updated_at":"%s"}]\n' "$body" "$updated"
+        ;;
+    repos/acme/demo/pulls/5/reviews\?*)
+        echo "$endpoint" >> "$PATH/discussion-reviews"
+        body='Initial submitted review'
+        if [ -f "$PATH/discussion-review-changed" ]; then
+            body='Updated submitted review'
+        fi
+        printf '[{"id":31,"body":"%s","state":"COMMENTED","submitted_at":"2026-03-01T08:30:00Z","html_url":"https://github.com/acme/demo/pull/5#pullrequestreview-31","pull_request_url":"https://api.github.com/repos/acme/demo/pulls/5"}]\n' "$body"
+        ;;
+    repos/acme/demo/pulls/5/comments\?*)
+        echo "$endpoint" >> "$PATH/discussion-line-comments"
+        if [ -f "$PATH/discussion-line-fail" ]; then
+            echo 'gh: upstream error (HTTP 500)' >&2
+            exit 1
+        fi
+        echo '[{"id":31,"body":"Inline feedback","path":"src/main.rs","line":2,"pull_request_review_id":31,"created_at":"2026-03-01T08:00:00Z","updated_at":"2026-03-01T08:10:00Z","html_url":"https://github.com/acme/demo/pull/5#discussion_r31","pull_request_url":"https://api.github.com/repos/acme/demo/pulls/5"}]'
+        ;;
     repos/acme/demo/issues/3/comments)
         input=$(/bin/cat)
         [ "$input" = '{"body":"Great catch"}' ] || exit 1

@@ -48,3 +48,29 @@ describe('participant metadata IPC', () => {
     expect(invoke).toHaveBeenCalledExactlyOnceWith('refresh_repository_participants', { fullName: 'pack/first' })
   })
 })
+
+
+describe('pull request discussion IPC', () => {
+  it('loads cached review entries and refreshes one pull request', async () => {
+    const discussion = {
+      comments: [],
+      removedCommentIds: [17],
+      reviews: [],
+      errors: []
+    }
+
+    vi.mocked(invoke).mockClear().mockResolvedValueOnce([]).mockResolvedValueOnce(discussion)
+    await expect(workspaceClient.loadPullReviews('pack/repo', 42)).resolves.toEqual([])
+    await expect(workspaceClient.refreshPullDiscussion('pack/repo', 42, [17])).resolves.toEqual(discussion)
+    const target = {
+      fullName: 'pack/repo',
+      number: 42
+    }
+
+    expect(invoke).toHaveBeenNthCalledWith(1, 'load_pull_request_reviews', target)
+    expect(invoke).toHaveBeenNthCalledWith(2, 'refresh_pull_request_comments', {
+      ...target,
+      knownCommentIds: [17]
+    })
+  })
+})

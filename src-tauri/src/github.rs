@@ -1,5 +1,6 @@
 pub(crate) mod batch;
 pub(crate) mod ci;
+pub(crate) mod discussion;
 
 mod cli;
 pub(crate) mod conditional;

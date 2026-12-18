@@ -7,6 +7,7 @@ import type { Repository } from '@/lib/bindings'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ItemDetail } from '@/features/detail/item-detail'
+import { usePullDiscussion } from '@/features/detail/use-pull-discussion'
 import { Overview } from '@/features/overview/overview'
 import { useActivityItems } from '@/features/overview/use-activity-items'
 import { scopedAlertStatuses } from '@/features/repositories/alert-status'
@@ -89,9 +90,21 @@ export function App() {
   }
 
   const selectedSnapshot = visible.find(snapshot => snapshot.repository.fullName === selected?.repo)
-  const comments = selected?.kind === 'issue'
+  const isPull = selected?.kind === 'pull'
+  const pullDiscussion = usePullDiscussion(
+    isPull ? selected.repo : null, isPull ? selected.number : null, workspace.repositories, workspace.refreshPullDiscussion
+  )
+
+  const comments = selected?.kind === 'issue' || isPull
     ? selectedSnapshot?.comments.filter(comment => comment.issueNumber === selected.number) ?? []
     : []
+
+  let commentsError = isPull ? undefined : selectedSnapshot?.commentsStatus.error ?? undefined
+  if (pullDiscussion?.status === 'unavailable') {
+    commentsError = 'Could not refresh the pull request discussion.'
+  } else if (pullDiscussion?.status === 'partial') {
+    commentsError = 'Some discussion entries could not be refreshed.'
+  }
 
   const viewSyncing = scope.some(snapshot => workspace.syncing.includes(snapshot.repository.fullName))
   const viewQueued = scope.some(snapshot => workspace.queued.includes(snapshot.repository.fullName))
@@ -313,7 +326,9 @@ export function App() {
                   item={selected}
                   modal={active === null}
                   comments={comments}
-                  commentsError={selectedSnapshot?.commentsStatus.error ?? undefined}
+                  reviews={pullDiscussion?.reviews}
+                  commentsLoading={isPull && selected.number !== null && (!pullDiscussion || pullDiscussion.status === 'loading')}
+                  commentsError={commentsError}
                   canComment={selected.kind === 'issue'}
                   onPostComment={async body => {
                     if (selected.number !== null) {
