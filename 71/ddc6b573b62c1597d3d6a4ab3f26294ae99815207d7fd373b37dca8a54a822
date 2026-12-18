@@ -1,0 +1,49 @@
+website/README.md
+  s_8a7f800409e859::t_985577715ff6d3 1-17
+website/assets/logo-on-dark.svg
+  s_8a7f800409e859::t_c0901279f7e14e 1-45
+website/index.html
+  s_8a7f800409e859::t_75f69c0a37b335 1-137
+website/main.js
+  s_8a7f800409e859::t_8ad25715263e85 1-15
+website/public/branches.svg
+  s_8a7f800409e859::t_3593d1714da458 1-51
+website/public/favicon.svg
+  s_8a7f800409e859::t_3f4fbcee062fa7 1-23
+website/public/fonts/geist-license.txt
+  s_8a7f800409e859::t_57f0f0805228ee 1-93
+website/public/packview.png
+  s_8a7f800409e859::t_1282114f68d167 1
+website/public/social.png
+  s_8a7f800409e859::t_54dd0298bf14fa 1
+website/styles.css
+  s_8a7f800409e859::t_1b360f0043b4d3 1-233
+website/vite.config.ts
+  s_8a7f800409e859::t_ec304c4273ce9b 1-7
+vercel.json
+  s_e999de3413c244::t_2c97df80bb88ba 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "71ddc6b573b62c1597d3d6a4ab3f26294ae99815207d7fd373b37dca8a54a822",
+  "prompts": {},
+  "sessions": {
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_e999de3413c244": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a5c-c273-72b2-b0a4-a6c219ac40c0",
+        "model": "unknown"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
