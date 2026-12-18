@@ -39,10 +39,18 @@ describe('Markdown', () => {
   })
 
   it('renders only the label for named HTTPS links and keeps the full destination on hover', () => {
-    const destination = 'https://analytics.example.test/project/123/replay/01932100-12ab-4cde-8f12-0123456789ab?start=2026-01-02T03%3A04%3A05Z&filter=%7B%22session%22%3A%22mobile%20checkout%22%7D#event%2F123'
+    const replay = 'https://analytics.example.test/project/123/replay/01932100-12ab-4cde-8f12-0123456789ab'
+    const query = [
+      'start=2026-01-02T03%3A04%3A05Z',
+      'filter=%7B%22session%22%3A%22mobile%20checkout%22%7D',
+      'autoplay=false'
+    ]
+
+    const fragment = '#event%2F123'
+    const destination = `${replay}?${query.join('&')}${fragment}`
     const html = render(`[View in PostHog](${destination})`)
 
-    expect(html).toContain(`title="${destination.replace('&', '&amp;')}">View in PostHog</button>`)
+    expect(html).toContain(`title="${replay}?${query.join('&amp;')}${fragment}">View in PostHog</button>`)
     expect(html).not.toContain('href=')
     expect(html).not.toContain('(https://')
   })
