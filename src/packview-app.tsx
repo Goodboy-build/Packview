@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { ExternalLink, Layers2, LayoutDashboard, RefreshCw, Trash2, X } from 'lucide-react'
 
@@ -28,6 +28,8 @@ export function App() {
   const [dashboardSelection, setDashboardSelection] = useState(0)
   const workspace = useWorkspace(active)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const detailOrigin = useRef<HTMLButtonElement>(null)
+  const [detailClosing, setDetailClosing] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerAddError, setPickerAddError] = useState<string | null>(null)
   const [removalTarget, setRemovalTarget] = useState<Repository | null>(null)
@@ -82,6 +84,7 @@ export function App() {
   const selected = items.find(item => item.id === selectedItemId)
   if (selectedItemId !== null && !selected) {
     setSelectedItemId(null)
+    setDetailClosing(false)
   }
 
   const selectedSnapshot = visible.find(snapshot => snapshot.repository.fullName === selected?.repo)
@@ -116,7 +119,7 @@ export function App() {
 
   function select(name: string | null) {
     setActive(name)
-    setSelectedItemId(null)
+    finishDetailClose()
     if (name === null) {
       setDashboardSelection(count => count + 1)
     }
@@ -126,6 +129,19 @@ export function App() {
     setDismissedError(null)
     workspace.refreshGithubLogin()
     void workspace.sync(scope.map(snapshot => snapshot.repository.fullName))
+  }
+
+  function closeDetail() {
+    if (active === null && selectedItemId !== null) {
+      setDetailClosing(true)
+    } else {
+      finishDetailClose()
+    }
+  }
+
+  function finishDetailClose() {
+    setDetailClosing(false)
+    setSelectedItemId(null)
   }
 
   function openRepository(url: string) {
@@ -261,6 +277,12 @@ export function App() {
           )}
           {workspace.repositories.length > 0 && (
             <DetailSplit
+              overlay={active === null}
+              closing={detailClosing}
+              onClose={closeDetail}
+              onCloseComplete={finishDetailClose}
+              detailTitleId='item-detail-title'
+              returnFocus={() => detailOrigin.current?.isConnected ? detailOrigin.current : null}
               preferredWidth={workspace.preferences.detailWidth}
               onResize={width => {
                 setDismissedError(null)
@@ -281,7 +303,11 @@ export function App() {
                   initialSync={initialSync}
                   allRepositoriesExcluded={active === null && scope.length > 0 && visible.length === 0}
                   alertsStatus={alertsStatus}
-                  onSelect={setSelectedItemId}
+                  onSelect={(id, origin) => {
+                    detailOrigin.current = origin
+                    setDetailClosing(false)
+                    setSelectedItemId(id)
+                  }}
                   onVisiblePullChecks={workspace.requestVisiblePullChecks}
                   loadingPullChecks={workspace.loadingPullChecks}
                 />
@@ -290,6 +316,7 @@ export function App() {
                 <ItemDetail
                   key={selected.id}
                   item={selected}
+                  modal={active === null}
                   comments={comments}
                   commentsError={selectedSnapshot?.commentsStatus.error ?? undefined}
                   canComment={selected.kind === 'issue'}
@@ -299,7 +326,7 @@ export function App() {
                     }
                   }}
                   onOpenGitHub={() => workspaceClient.open(selected.url)}
-                  onClose={() => setSelectedItemId(null)}
+                  onClose={closeDetail}
                 />
               )}
             />

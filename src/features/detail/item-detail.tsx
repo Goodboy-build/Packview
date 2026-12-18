@@ -1,5 +1,6 @@
 import { type FormEvent, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@base-ui/react/button'
+import { Dialog } from '@base-ui/react/dialog'
 import { ExternalLink, MessageSquare, X } from 'lucide-react'
 
 import type { IssueComment } from '@/lib/bindings'
@@ -17,6 +18,7 @@ import { VulnerabilityPanel } from './vulnerability-panel'
 
 interface ItemDetailProps {
   item: FeedItem
+  modal?: boolean
   comments: readonly IssueComment[]
   commentsLoading?: boolean
   commentsError?: string | null
@@ -27,7 +29,7 @@ interface ItemDetailProps {
 }
 
 export function ItemDetail({
-  item, comments, commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onClose
+  item, modal = false, comments, commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onClose
 }: ItemDetailProps) {
   const close = useRef<HTMLButtonElement>(null)
   const [openError, setOpenError] = useState('')
@@ -39,8 +41,10 @@ export function ItemDetail({
   )
 
   useEffect(() => {
-    close.current?.focus()
-  }, [item.id])
+    if (!modal) {
+      close.current?.focus()
+    }
+  }, [item.id, modal])
 
   async function openGitHub() {
     if (openInProgress.current) {
@@ -60,12 +64,24 @@ export function ItemDetail({
     }
   }
 
+  const closeButton = (
+    <Button
+      ref={close}
+      className='pack-feed-control grid size-7 place-items-center rounded'
+      aria-label='Close details'
+      data-detail-close=''
+      onClick={modal ? undefined : onClose}
+    >
+      <X className='size-4' />
+    </Button>
+  )
+
   return (
     <aside
       className='pack-feed flex h-full min-h-0 min-w-0 flex-col overflow-hidden'
       aria-labelledby='item-detail-title'
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (!modal && event.key === 'Escape') {
           event.stopPropagation()
           onClose()
         }
@@ -101,14 +117,7 @@ export function ItemDetail({
               <TooltipContent side='bottom'>Open in GitHub</TooltipContent>
             </Tooltip>
           )}
-          <Button
-            ref={close}
-            className='pack-feed-control grid size-7 place-items-center rounded'
-            aria-label='Close details'
-            onClick={onClose}
-          >
-            <X className='size-4' />
-          </Button>
+          {modal ? <Dialog.Close render={closeButton} /> : closeButton}
         </div>
       </div>
       {openError && <p

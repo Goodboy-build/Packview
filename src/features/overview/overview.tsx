@@ -161,7 +161,8 @@ export function Overview({
     && !deferredQuery.trim() && (isGlobalDashboard || !selectedItemId) && !pendingInitialSync && hasDashboardData
 
   const pullCheckItems = showDashboard && isGlobalDashboard ? filtered : visible
-  useVisiblePullRows(scroll, pullCheckItems, selectedItemId, !allRepositoriesExcluded, onVisiblePullChecks)
+  const modalDetailOpen = isGlobalDashboard && selectedItemId !== null
+  useVisiblePullRows(scroll, pullCheckItems, selectedItemId, !allRepositoriesExcluded && !modalDetailOpen, onVisiblePullChecks)
 
   let resultsTitle = `${filtered.length.toLocaleString()} ${filtered.length === 1 ? 'result' : 'results'}`
   if (showDashboard && personalMode === 'all') {
@@ -196,24 +197,27 @@ export function Overview({
     function focusSearch(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault()
-        search.current?.focus()
-        search.current?.select()
+        if (!isGlobalDashboard || !selectedItemId) {
+          search.current?.focus()
+          search.current?.select()
+        }
       }
     }
 
     window.addEventListener('keydown', focusSearch)
     return () => window.removeEventListener('keydown', focusSearch)
-  }, [])
+  }, [isGlobalDashboard, selectedItemId])
 
   useEffect(() => {
     const previous = previousSelection.current
     previousSelection.current = selectedItemId
-    if (previous && !selectedItemId && document.activeElement === document.body) {
+    if (!isGlobalDashboard && previous && !selectedItemId && document.activeElement === document.body) {
       const row = scroll.current?.querySelector<HTMLButtonElement>(`[data-item-id="${CSS.escape(previous)}"]`)
       const target = row ?? search.current
       target?.focus()
     }
-  }, [selectedItemId])
+
+  }, [isGlobalDashboard, selectedItemId])
 
   useEffect(() => {
     if (focusCategory.current === kind) {
