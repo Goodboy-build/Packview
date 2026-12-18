@@ -1,0 +1,35 @@
+.github/ISSUE_TEMPLATE/bug.yml
+  s_8a7f800409e859::t_21a118a13fe8f7 1-28
+.github/ISSUE_TEMPLATE/config.yml
+  s_8a7f800409e859::t_7217d07fc9d415 1-5
+.github/ISSUE_TEMPLATE/enhancement.yml
+  s_8a7f800409e859::t_a0d275ea17d745 1-18
+.github/pull_request_template.md
+  s_8a7f800409e859::t_5111a0fd2eed49 1-7
+AGENTS.md
+  s_8a7f800409e859::t_6f6e56cdbc173e 1-20
+CONTRIBUTING.md
+  s_8a7f800409e859::t_b2329756aa1520 1-9
+DEVELOPMENT.md
+  s_8a7f800409e859::t_22470cf7bae2e9 1-51
+README.md
+  s_8a7f800409e859::t_2882b9e93a675a 1-42
+SECURITY.md
+  s_8a7f800409e859::t_c7e962a5a5c26b 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4b2e36c9e58da66f1d9c55d8d4f6c20d35831a6c60773fd28b5c5b418a6a7047",
+  "prompts": {},
+  "sessions": {
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
