@@ -2,41 +2,95 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, LogicalSize, Manager, RunEvent, WebviewWindow, WindowEvent};
+use tauri::{
+    AppHandle, LogicalPosition, LogicalRect, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
+    RunEvent, WebviewWindow, WindowEvent,
+};
 
 use super::{read_json, write_json};
 
 const MAIN_WINDOW: &str = "main";
 
-#[derive(Clone, Copy, Deserialize, PartialEq, Serialize)]
-struct WindowSize {
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+struct WindowPlacement {
     width: f64,
     height: f64,
+    // Legacy window-size.json files store only width and height.
+    position: Option<LogicalPosition<f64>>,
 }
 
-impl WindowSize {
+impl WindowPlacement {
     fn is_valid(self) -> bool {
-        self.width.is_finite() && self.height.is_finite() && self.width > 0.0 && self.height > 0.0
+        self.width.is_finite()
+            && self.height.is_finite()
+            && self.width > 0.0
+            && self.height > 0.0
+            && self
+                .position
+                .is_none_or(|position| position.x.is_finite() && position.y.is_finite())
     }
 
-    fn fit(self, minimum: LogicalSize<f64>, available: LogicalSize<f64>) -> LogicalSize<f64> {
-        LogicalSize::new(
-            self.width
-                .clamp(minimum.width, available.width.max(minimum.width)),
-            self.height
-                .clamp(minimum.height, available.height.max(minimum.height)),
-        )
+    fn fit(mut self, minimum: LogicalSize<f64>, area: LogicalRect<f64, f64>) -> Self {
+        self.width = self.width.min(area.size.width).max(minimum.width);
+        self.height = self.height.min(area.size.height).max(minimum.height);
+        if let Some(position) = &mut self.position {
+            let origin = area.position;
+            let right = origin.x + (area.size.width - self.width).max(0.0);
+            let bottom = origin.y + (area.size.height - self.height).max(0.0);
+            position.x = position.x.clamp(origin.x, right);
+            position.y = position.y.clamp(origin.y, bottom);
+        }
+        self
+    }
+
+    fn center_is_on_display(
+        self,
+        origin: PhysicalPosition<i32>,
+        size: PhysicalSize<u32>,
+        scale: f64,
+    ) -> bool {
+        let Some(position) = self.position else {
+            return false;
+        };
+        // Compare in points since each monitor has its own backing scale.
+        let origin = origin.to_logical::<f64>(scale);
+        let size = size.to_logical::<f64>(scale);
+        let x = position.x + self.width / 2.0;
+        let y = position.y + self.height / 2.0;
+        (origin.x..origin.x + size.width).contains(&x)
+            && (origin.y..origin.y + size.height).contains(&y)
+    }
+
+    fn apply(self, window: &WebviewWindow) -> tauri::Result<()> {
+        window.set_size(LogicalSize::new(self.width, self.height))?;
+        if let Some(position) = self.position {
+            window.set_position(position)?;
+        }
+        Ok(())
     }
 }
 
-struct WindowSizeStore {
+struct WindowPlacementStore {
     path: PathBuf,
-    sizes: Mutex<WindowSizes>,
+    placements: Mutex<WindowPlacements>,
 }
 
-struct WindowSizes {
-    last_normal: Option<WindowSize>,
-    saved: Option<WindowSize>,
+struct WindowPlacements {
+    last_normal: Option<WindowPlacement>,
+    saved: Option<WindowPlacement>,
+}
+
+impl WindowPlacements {
+    fn save_if_changed(&mut self, path: &Path) -> Result<(), String> {
+        if let Some(placement) = self
+            .last_normal
+            .filter(|placement| Some(*placement) != self.saved)
+        {
+            write_json(path, &placement)?;
+            self.saved = Some(placement);
+        }
+        Ok(())
+    }
 }
 
 pub fn restore(app: &AppHandle, directory: &Path) {
@@ -45,44 +99,55 @@ pub fn restore(app: &AppHandle, directory: &Path) {
     let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
         return;
     };
-    if let Some(size) = saved.and_then(|size| restored_size(app, &window, size)) {
-        if let Err(error) = window.set_size(size) {
-            eprintln!("Could not restore the Packview window size: {error}");
+    if let Some(placement) = saved.and_then(|saved| restored_placement(app, &window, saved)) {
+        if let Err(error) = placement.apply(&window) {
+            eprintln!("Could not restore the Packview window placement: {error}");
         }
     }
-    app.manage(WindowSizeStore {
+    app.manage(WindowPlacementStore {
         path,
-        sizes: Mutex::new(WindowSizes {
-            last_normal: normal_size(&window),
+        placements: Mutex::new(WindowPlacements {
+            last_normal: normal_placement(&window),
             saved,
         }),
     });
 }
 
-fn load(path: &Path) -> Option<WindowSize> {
-    read_json::<WindowSize>(path)
+fn load(path: &Path) -> Option<WindowPlacement> {
+    read_json::<WindowPlacement>(path)
         .ok()
         .flatten()
-        .filter(|size| size.is_valid())
+        .filter(|placement| placement.is_valid())
 }
 
-fn restored_size(
+fn restored_placement(
     app: &AppHandle,
     window: &WebviewWindow,
-    size: WindowSize,
-) -> Option<LogicalSize<f64>> {
+    placement: WindowPlacement,
+) -> Option<WindowPlacement> {
     let monitor = window
-        .current_monitor()
-        .ok()
-        .flatten()
+        .available_monitors()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|monitor| {
+            placement.center_is_on_display(
+                *monitor.position(),
+                *monitor.size(),
+                monitor.scale_factor(),
+            )
+        })
+        .or_else(|| window.current_monitor().ok().flatten())
         .or_else(|| window.primary_monitor().ok().flatten())?;
-    let window_scale = window.scale_factor().ok()?;
-    let inner = window.inner_size().ok()?.to_logical::<f64>(window_scale);
-    let outer = window.outer_size().ok()?.to_logical::<f64>(window_scale);
-    let work_area = monitor
-        .work_area()
-        .size
-        .to_logical::<f64>(monitor.scale_factor());
+    let scale = window.scale_factor().ok()?;
+    let inner = window.inner_size().ok()?.to_logical::<f64>(scale);
+    let outer = window.outer_size().ok()?.to_logical::<f64>(scale);
+    let work_area = monitor.work_area();
+    let mut area = LogicalRect {
+        position: work_area.position.to_logical(monitor.scale_factor()),
+        size: work_area.size.to_logical(monitor.scale_factor()),
+    };
+    area.size.width -= (outer.width - inner.width).max(0.0);
+    area.size.height -= (outer.height - inner.height).max(0.0);
     let config = app
         .config()
         .app
@@ -93,33 +158,33 @@ fn restored_size(
         config.min_width.unwrap_or(1.0),
         config.min_height.unwrap_or(1.0),
     );
-    let available = LogicalSize::new(
-        work_area.width - (outer.width - inner.width).max(0.0),
-        work_area.height - (outer.height - inner.height).max(0.0),
-    );
-    Some(size.fit(minimum, available))
+    Some(placement.fit(minimum, area))
 }
 
-fn normal_size(window: &WebviewWindow) -> Option<WindowSize> {
+fn normal_placement(window: &WebviewWindow) -> Option<WindowPlacement> {
     if window.is_fullscreen().ok()? || window.is_minimized().ok()? || window.is_maximized().ok()? {
         return None;
     }
-    let inner = window
-        .inner_size()
-        .ok()?
-        .to_logical(window.scale_factor().ok()?);
-    let size = WindowSize {
-        width: inner.width,
-        height: inner.height,
+    let scale = window.scale_factor().ok()?;
+    let size = window.inner_size().ok()?.to_logical(scale);
+    let placement = WindowPlacement {
+        width: size.width,
+        height: size.height,
+        position: window
+            .outer_position()
+            .ok()
+            .map(|position| position.to_logical(scale)),
     };
-    size.is_valid().then_some(size)
+    placement.is_valid().then_some(placement)
 }
 
 pub fn handle_event(app: &AppHandle, event: RunEvent) {
     let exiting = matches!(event, RunEvent::Exit);
     let save = match event {
         RunEvent::WindowEvent { label, event, .. } if label == MAIN_WINDOW => match event {
-            WindowEvent::Resized(_) => false,
+            WindowEvent::Moved(_)
+            | WindowEvent::Resized(_)
+            | WindowEvent::ScaleFactorChanged { .. } => false,
             WindowEvent::CloseRequested { .. } => true,
             _ => return,
         },
@@ -127,27 +192,24 @@ pub fn handle_event(app: &AppHandle, event: RunEvent) {
         RunEvent::ExitRequested { .. } | RunEvent::Exit => true,
         _ => return,
     };
-    let Some(store) = app.try_state::<WindowSizeStore>() else {
+    let Some(store) = app.try_state::<WindowPlacementStore>() else {
         return;
     };
     let current = if exiting {
         None
     } else {
         app.get_webview_window(MAIN_WINDOW)
-            .and_then(|window| normal_size(&window))
+            .and_then(|window| normal_placement(&window))
     };
-    let Ok(mut sizes) = store.sizes.lock() else {
+    let Ok(mut placements) = store.placements.lock() else {
         return;
     };
     if let Some(current) = current {
-        sizes.last_normal = Some(current);
+        placements.last_normal = Some(current);
     }
     if save {
-        if let Some(size) = sizes.last_normal.filter(|size| Some(*size) != sizes.saved) {
-            match write_json(&store.path, &size) {
-                Ok(()) => sizes.saved = Some(size),
-                Err(error) => eprintln!("{error}"),
-            }
+        if let Err(error) = placements.save_if_changed(&store.path) {
+            eprintln!("{error}");
         }
     }
 }

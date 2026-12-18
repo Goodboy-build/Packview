@@ -26,7 +26,7 @@ Open a row to read its details. An issue’s description appears above its chron
 
 Descriptions, comments, release notes, and advisories use GitHub-flavored Markdown. Markdown links display their authored text. Hover over an active link to see its destination, or activate it to open the HTTPS destination in your system browser. Plain HTTP, non-web URLs, and URLs with embedded credentials stay inactive. The **Open in GitHub** icon still opens the item on GitHub.com. Markdown images show their alt text, and raw HTML is skipped. Press **⌘F** to focus search or **Esc** to close item details.
 
-Packview restores its last regular window size and fits it to the startup display if needed. On wide windows, drag the divider to resize the detail pane. You can also focus the divider and press the left or right arrow key to resize, or **Home** and **End** to go to the minimum or maximum width. Double-click the divider to reset it. Packview remembers the width when reopened. On narrow windows, details open over the activity list.
+Packview saves its last regular window size and position in `~/.packview/window-size.json`. If your display setup changes, Packview fits the window to a connected display when it reopens. On wide windows, drag the divider to resize the detail pane. You can also focus the divider and press the left or right arrow key to resize, or **Home** and **End** to go to the minimum or maximum width. Double-click the divider to reset it. Packview remembers the width when reopened. On narrow windows, details open over the activity list.
 
 ## Sync
 
