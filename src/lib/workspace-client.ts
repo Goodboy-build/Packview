@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
-import type { IssueComment, PreferenceChange, PullRequestCheckUpdate, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
+import type { IssueComment, ParticipantDelta, PreferenceChange, PullRequestCheckUpdate, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
 
 import { defaultWorkspacePreferences } from './workspace-preferences'
 
@@ -10,14 +10,17 @@ export const workspaceClient = {
     : Promise.resolve({
       repositories: [],
       cliVersion: null,
+      githubLogin: null,
       preferences: defaultWorkspacePreferences
     }),
   updatePreferences: (change: PreferenceChange) => invoke<WorkspacePreferences>('update_preferences', { change }),
   checkCli: () => invoke<string>('check_cli'),
+  refreshGithubLogin: () => invoke<string>('refresh_github_login'),
   list: (cursor: string | null) => invoke<RepositoryPage>('list_repositories', { cursor }),
   add: (fullName: string) => invoke<RepositorySnapshot>('add_repository', { fullName }),
   prepareSync: (fullNames: string[]) => invoke<void>('prepare_repository_sync', { fullNames }),
   sync: (fullName: string) => invoke<RepositoryDelta>('sync_repository', { fullName }),
+  refreshParticipants: (fullName: string) => invoke<ParticipantDelta>('refresh_repository_participants', { fullName }),
   refreshPullChecks: (fullName: string, numbers: number[]) =>
     invoke<PullRequestCheckUpdate[]>('refresh_pull_request_checks', {
       fullName,

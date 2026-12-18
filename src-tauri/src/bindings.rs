@@ -23,6 +23,8 @@ fn typescript_contracts() {
         AlertsAvailability::decl(&config),
         RepositorySnapshot::decl(&config),
         RepositoryDelta::decl(&config),
+        ParticipantPatch::decl(&config),
+        ParticipantDelta::decl(&config),
         RateLimit::decl(&config),
         RateLimits::decl(&config),
         WorkspacePreferences::decl(&config),

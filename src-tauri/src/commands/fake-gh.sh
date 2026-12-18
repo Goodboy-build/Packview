@@ -5,9 +5,29 @@ if [ "$1" = "--version" ]; then
 fi
 for endpoint; do :; done
 case "$endpoint" in
+    user)
+        case " $* " in
+            *" --hostname github.com "*" --method GET -- user ") ;;
+            *) exit 1 ;;
+        esac
+        if [ -f "$PATH/login-offline" ]; then
+            echo 'gh: network is unreachable' >&2
+            exit 1
+        fi
+        if [ -f "$PATH/account-switched" ]; then
+            echo '{"login":"Second-Account"}'
+        else
+            echo '{"login":"First-Account","email":"unused@example.test"}'
+        fi
+        ;;
     graphql)
         input=$(/bin/cat)
         case "$input" in
+            *databaseId:*reviewRequests*assignees*)
+                printf '%s\n' "$input" >> "$PATH/participant-requests"
+                echo '{"data":{"repository":{"databaseId":"1","nameWithOwner":"acme/demo","p0":{"number":5,"assignees":{"totalCount":1,"nodes":[{"login":"Second-Account"}],"pageInfo":{"hasNextPage":false,"endCursor":null}}},"p1":{"number":5,"reviewRequests":{"totalCount":1,"nodes":[{"requestedReviewer":{"__typename":"User","login":"Second-Account"}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}},"p2":{"number":3,"assignees":{"totalCount":1,"nodes":[{"login":"Second-Account"}],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}}'
+                exit
+                ;;
             *fullDatabaseId*totalCount*)
                 printf '%s\n' "$input" >> "$PATH/preflight-requests"
                 if [ -f "$PATH/fail-preflight" ]; then

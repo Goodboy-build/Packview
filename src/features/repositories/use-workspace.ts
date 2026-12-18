@@ -7,10 +7,13 @@ import { errorMessage, probeMissingCli, workspaceClient } from '@/lib/workspace-
 import { changePreference, defaultWorkspacePreferences } from '@/lib/workspace-preferences'
 
 import { migrateLegacyDetailWidth } from './detail-split-migration'
+import { cachedGithubIdentity, createGithubIdentityRefresh } from './github-identity'
 import { type RefreshAttempt, repositoryRefreshAt } from './periodic-refresh'
 import { repositoryAddress } from './repository-address'
 import { mergeRepositoryDelta } from './repository-delta'
 import { nextRepositoryRefreshWave, type RefreshRequest } from './repository-refresh'
+import { activityRepositoriesForView } from './repository-scope'
+import { useParticipantBackfill } from './use-participant-backfill'
 import { createVisiblePullCheckQueue, mergePullRequestChecks, samePullCheckVersion, type VisiblePullCheck } from './visible-pull-checks'
 
 interface PreferencesState {
@@ -18,7 +21,8 @@ interface PreferencesState {
   pending: readonly PreferenceChange[]
 }
 
-export function useWorkspace(viewedRepository: string | null) {
+export function useWorkspace(activeView: string | null) {
+  const viewedRepository = activeView?.includes('/') ? activeView : null
   const [repositories, setRepositories] = useState<RepositorySnapshot[]>([])
   const [cliVersion, setCliVersion] = useState<string | null>(null)
   const [preferencesState, setPreferencesState] = useState<PreferencesState>({
@@ -32,6 +36,20 @@ export function useWorkspace(viewedRepository: string | null) {
     [preferencesState]
   )
 
+  const [githubIdentity, setGithubIdentity] = useState(() => cachedGithubIdentity(null))
+  const [refreshIdentity] = useState(() => createGithubIdentityRefresh(workspaceClient.refreshGithubLogin, setGithubIdentity))
+  const refreshGithubLogin = useCallback(() => {
+    if (isTauri()) {
+      void refreshIdentity()
+    }
+  }, [refreshIdentity])
+
+  const participantPriority = useMemo(() => new Set(
+    activityRepositoriesForView(repositories, activeView, preferences.excludedRepositories)
+      .map(snapshot => snapshot.repository.fullName)
+  ), [activeView, preferences.excludedRepositories, repositories])
+
+  const participantStatus = useParticipantBackfill(repositories, participantPriority, githubIdentity, setRepositories)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [syncing, setSyncing] = useState<ReadonlySet<string>>(() => new Set())
@@ -278,7 +296,10 @@ export function useWorkspace(viewedRepository: string | null) {
         })
       }
 
+      setGithubIdentity(cachedGithubIdentity(workspace.githubLogin ?? null))
+
       setLoading(false)
+      refreshGithubLogin()
       void run(async () => {
         setCliVersion(await probeMissingCli(workspace.cliVersion))
       })
@@ -292,7 +313,7 @@ export function useWorkspace(viewedRepository: string | null) {
     return () => {
       cancelled = true
     }
-  }, [run])
+  }, [refreshGithubLogin, run])
 
   const scheduleAutomaticRefresh = useEffectEvent(() => {
     const now = Date.now()
@@ -377,6 +398,7 @@ export function useWorkspace(viewedRepository: string | null) {
   function checkCli() {
     return run(async () => {
       setCliVersion(await workspaceClient.checkCli())
+      refreshGithubLogin()
     })
   }
 
@@ -457,10 +479,13 @@ export function useWorkspace(viewedRepository: string | null) {
     cliVersion,
     comment,
     error,
+    githubIdentity,
     loading,
     loadingPullChecks,
+    participantStatus,
     preferences,
     queued: [...queued.keys()],
+    refreshGithubLogin,
     remove,
     repositories,
     requestVisiblePullChecks,

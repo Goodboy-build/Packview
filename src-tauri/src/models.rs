@@ -70,6 +70,9 @@ pub(crate) struct Issue {
     #[cfg_attr(test, ts(optional))]
     pub author_avatar_url: Option<String>,
     pub labels: Vec<Label>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub assignees: Option<Vec<String>>,
     pub created_at: String,
     pub updated_at: String,
     pub closed_at: Option<String>,
@@ -89,6 +92,15 @@ pub(crate) struct PullRequest {
     #[cfg_attr(test, ts(optional))]
     pub author_avatar_url: Option<String>,
     pub labels: Vec<Label>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub assignees: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub requested_reviewers: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub reviewers_version: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     pub closed_at: Option<String>,
@@ -249,6 +261,9 @@ pub(crate) struct RepositorySnapshot {
     #[serde(default)]
     pub alerts_availability: AlertsAvailability,
     pub comments_status: SyncStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub participants_pending: Option<bool>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -257,6 +272,7 @@ pub(crate) struct RepositorySnapshot {
 pub(crate) struct Workspace {
     pub repositories: Vec<RepositorySnapshot>,
     pub cli_version: Option<String>,
+    pub github_login: Option<String>,
     pub preferences: WorkspacePreferences,
 }
 
@@ -307,4 +323,34 @@ pub(crate) struct RateLimit {
 pub(crate) struct RateLimits {
     pub rest: RateLimit,
     pub graphql: RateLimit,
+}
+
+pub(crate) struct ParticipantCandidate {
+    pub number: u64,
+    pub pull: bool,
+    pub updated_at: String,
+    pub assignees: bool,
+    pub review_requests: bool,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ParticipantPatch {
+    pub number: u64,
+    pub pull: bool,
+    pub updated_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub assignees: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub requested_reviewers: Option<Vec<String>>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Debug, Serialize)]
+pub(crate) struct ParticipantDelta {
+    pub patches: Vec<ParticipantPatch>,
+    pub pending: bool,
 }

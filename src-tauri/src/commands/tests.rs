@@ -50,11 +50,37 @@ fn workspace_lifecycle_with_fake_cli() {
             .unwrap_or_default()
     };
     let store = SettingsStore::new(directory.join(".packview"));
+    assert!(store.load_workspace().unwrap().github_login.is_none());
+    assert_eq!(
+        store.refresh_github_login(github::active_login).unwrap(),
+        "First-Account"
+    );
+    assert!(!fs::read_to_string(directory.join(".packview/config.json"))
+        .unwrap()
+        .contains("unused@example.test"));
+    fs::write(directory.join("login-offline"), "").unwrap();
+    assert!(store.refresh_github_login(github::active_login).is_err());
+    let reopened = SettingsStore::new(directory.join(".packview"));
+    assert_eq!(
+        reopened.load_workspace().unwrap().github_login.as_deref(),
+        Some("First-Account")
+    );
+    fs::remove_file(directory.join("login-offline")).unwrap();
+    fs::write(directory.join("account-switched"), "").unwrap();
+    assert_eq!(
+        store.refresh_github_login(github::active_login).unwrap(),
+        "Second-Account"
+    );
+
     let service = SyncService::default();
     let sync_demo = || sync(&store, &service, "acme/demo");
     store
         .save_cli_version(Some(github::check_cli().unwrap()))
         .unwrap();
+    assert_eq!(
+        store.load_workspace().unwrap().github_login.as_deref(),
+        Some("Second-Account")
+    );
     let repo = github::get_repository("acme/demo").unwrap();
     store.add_repository(repo.clone()).unwrap();
     let first = sync_demo().unwrap().snapshot;
@@ -69,6 +95,33 @@ fn workspace_lifecycle_with_fake_cli() {
     assert_eq!(request_count("issue-baseline-requests"), 1);
     assert_eq!(request_count("pull-baseline-requests"), 1);
     assert_eq!(request_count("alert-bodies"), 1);
+
+    assert_eq!(first.participants_pending, Some(true));
+    assert_eq!(request_count("participant-requests"), 0);
+    let participant_delta = refresh_participants(&store, "acme/demo").unwrap();
+    assert_eq!(participant_delta.patches.len(), 2);
+    assert!(!participant_delta.pending);
+    assert_eq!(request_count("participant-requests"), 1);
+
+    let reopened = SettingsStore::new(directory.join(".packview"));
+    let workspace = reopened.load_workspace().unwrap();
+    let repo_snapshot = &workspace.repositories[0];
+    assert_eq!(repo_snapshot.participants_pending, Some(false));
+    assert_eq!(
+        repo_snapshot.issues[0].assignees.as_deref(),
+        Some(["Second-Account".to_owned()].as_slice())
+    );
+    assert_eq!(
+        repo_snapshot.pull_requests[0]
+            .requested_reviewers
+            .as_deref(),
+        Some(["Second-Account".to_owned()].as_slice())
+    );
+    assert!(refresh_participants(&store, "acme/demo")
+        .unwrap()
+        .patches
+        .is_empty());
+    assert_eq!(request_count("participant-requests"), 1);
 
     let second_repo = Repository {
         full_name: "acme/other".into(),
@@ -305,7 +358,21 @@ fn workspace_lifecycle_with_fake_cli() {
     let changed = reopened_sync().unwrap();
     assert_eq!(changed.snapshot.issues.len(), 1);
     assert_eq!(changed.snapshot.issues[0].state, "closed");
+    assert_eq!(
+        changed.snapshot.issues[0].assignees.as_deref(),
+        Some(["Second-Account".to_owned()].as_slice())
+    );
     assert_eq!(changed.snapshot.pull_requests[0].state, "closed");
+    assert_eq!(
+        changed.snapshot.pull_requests[0].assignees.as_deref(),
+        Some(["Second-Account".to_owned()].as_slice())
+    );
+    assert_eq!(
+        changed.snapshot.pull_requests[0]
+            .requested_reviewers
+            .as_deref(),
+        Some([].as_slice())
+    );
     assert!(changed.snapshot.pull_requests[0].merged_at.is_some());
     assert_eq!(
         changed.snapshot.pull_requests[0]
@@ -398,6 +465,8 @@ fn pull_request_merges_keep_checks_until_the_head_changes() {
     assert!(old_data.head_sha.is_none() && old_data.checks.is_none());
     let mut current = [old_data.clone()];
     current[0].head_sha = Some(first_head.clone());
+    current[0].requested_reviewers = Some(vec!["reviewer".into()]);
+    current[0].reviewers_version = Some(now.into());
     current[0].checks = Some(PullRequestCheckState {
         head_sha: Some(first_head.clone()),
         status: CheckStatus::Ready,
@@ -408,9 +477,19 @@ fn pull_request_merges_keep_checks_until_the_head_changes() {
 
     let previous = current.to_vec();
     current[0] = old_data.clone();
-    preserve_pull_request_checks(&mut current, previous);
+    current[0].updated_at = "2026-03-08T11:00:00Z".into();
+    preserve_pull_request_metadata(&mut current, previous);
     assert_eq!(current[0].head_sha.as_deref(), Some(first_head.as_str()));
     assert!(current[0].checks.is_some());
+    assert_eq!(
+        current[0].requested_reviewers.as_deref(),
+        Some(["reviewer".to_owned()].as_slice())
+    );
+    assert_eq!(current[0].reviewers_version.as_deref(), Some(now));
+    assert_ne!(
+        current[0].reviewers_version.as_deref(),
+        Some(current[0].updated_at.as_str())
+    );
     assert!(!check_attempt_is_current(
         &current[0],
         Some(&first_head),
@@ -422,13 +501,13 @@ fn pull_request_merges_keep_checks_until_the_head_changes() {
     new_data.head_sha = Some(first_head.clone());
     let previous = current.to_vec();
     current[0] = new_data.clone();
-    preserve_pull_request_checks(&mut current, previous);
+    preserve_pull_request_metadata(&mut current, previous);
     assert!(current[0].checks.is_some());
 
     new_data.head_sha = Some(next_head.clone());
     let previous = current.to_vec();
     current[0] = new_data;
-    preserve_pull_request_checks(&mut current, previous);
+    preserve_pull_request_metadata(&mut current, previous);
     assert_eq!(current[0].head_sha.as_deref(), Some(next_head.as_str()));
     assert!(current[0].checks.is_none());
     assert!(!check_attempt_is_current(

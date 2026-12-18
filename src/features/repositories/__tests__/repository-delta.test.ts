@@ -121,4 +121,52 @@ describe('mergeRepositoryDelta', () => {
     expect(merged.pullRequests[0].checks).toBe(pull.checks)
     expect(merged.pullRequests[1].checks).toBeUndefined()
   })
+
+  it('keeps participant patches over a same-version delta and never overrides newer data', () => {
+    const cached = {
+      ...metadata,
+      pullRequests: [{
+        ...pull,
+        assignees: ['member'],
+        requestedReviewers: ['current-reviewer'],
+        reviewersVersion: updatedAt
+      }]
+    }
+
+    const sameVersion = mergeRepositoryDelta(cached, {
+      ...emptyDelta,
+      snapshot: {
+        ...metadata,
+        pullRequests: [{
+          ...pull,
+          requestedReviewers: ['old-reviewer'],
+          reviewersVersion: createdAt
+        }]
+      }
+    })
+
+    expect(sameVersion.pullRequests[0].assignees).toEqual(['member'])
+    expect(sameVersion.pullRequests[0].requestedReviewers).toEqual(['current-reviewer'])
+    expect(sameVersion.pullRequests[0].reviewersVersion).toBe(updatedAt)
+
+    const laterVersion = '2026-12-11T10:00:00Z'
+    const changed = mergeRepositoryDelta(cached, {
+      ...emptyDelta,
+      snapshot: {
+        ...metadata,
+        pullRequests: [{
+          ...pull,
+          updatedAt: laterVersion,
+          assignees: [],
+          requestedReviewers: [],
+          reviewersVersion: laterVersion
+        }]
+      }
+    })
+
+    expect(changed.pullRequests[0].assignees).toEqual([])
+    expect(changed.pullRequests[0].requestedReviewers).toEqual([])
+    expect(changed.pullRequests[0].reviewersVersion).toBe(laterVersion)
+  })
+
 })

@@ -16,6 +16,7 @@ interface RepositoryPickerProps {
   busy: boolean
   tracked: string[]
   onOpenChange: (open: boolean) => void
+  onRefresh: () => void
   onAdd: (name: string) => Promise<{ fullName?: string, error?: string }>
   onAdded: (name: string) => void
   onBackgroundFailure: (message: string) => void
@@ -37,7 +38,7 @@ function parseAddress(address: string): string | null {
   }
 }
 
-export function RepositoryPicker({ open, busy, tracked, onOpenChange, onAdd, onAdded, onBackgroundFailure }: RepositoryPickerProps) {
+export function RepositoryPicker({ open, busy, tracked, onOpenChange, onRefresh, onAdd, onAdded, onBackgroundFailure }: RepositoryPickerProps) {
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [ownerLimit, setOwnerLimit] = useState(20)
@@ -230,7 +231,10 @@ export function RepositoryPicker({ open, busy, tracked, onOpenChange, onAdd, onA
               aria-label='Refresh available repositories'
               disabled={catalog.loading}
               className='size-6'
-              onClick={() => void repositoryCatalog.load(true)}
+              onClick={() => {
+                onRefresh()
+                void repositoryCatalog.load(true)
+              }}
             >
               <RefreshCw className={cn(catalog.loading && 'motion-safe:animate-spin')} />
             </Button>

@@ -11,6 +11,11 @@ use crate::models::{
 
 use super::{RepositoryCache, SyncReplacements};
 
+mod participants;
+pub(super) use participants::{
+    has_pending_participants, participant_candidates, save_participants,
+};
+
 type DbResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Clone, Copy)]
@@ -72,8 +77,12 @@ pub(super) fn open(directory: &Path) -> DbResult<Connection> {
     let version =
         connection.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))?;
     match version {
-        0 => initialize(&mut connection)?,
-        1 => {}
+        0 => {
+            initialize(&mut connection)?;
+            participants::initialize(&mut connection)?;
+        }
+        1 => participants::initialize(&mut connection)?,
+        2 => {}
         _ => return Err(format!("Unsupported activity database version {version}.").into()),
     }
     Ok(connection)
@@ -81,6 +90,11 @@ pub(super) fn open(directory: &Path) -> DbResult<Connection> {
 
 fn initialize(connection: &mut Connection) -> rusqlite::Result<()> {
     let transaction = begin(connection)?;
+    let version =
+        transaction.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))?;
+    if version != 0 {
+        return Ok(());
+    }
     transaction.execute_batch(
         "CREATE TABLE IF NOT EXISTS repositories (
             id TEXT PRIMARY KEY NOT NULL,
@@ -224,6 +238,7 @@ pub(super) fn snapshot(
     snapshot.comments = read_section(&transaction, &id)?;
     snapshot.releases = read_section(&transaction, &id)?;
     snapshot.alerts = read_section(&transaction, &id)?;
+    snapshot.participants_pending = Some(has_pending_participants(&transaction, repository)?);
     Ok(snapshot)
 }
 
@@ -242,6 +257,22 @@ pub(super) fn pulls(
     repository: &Repository,
     keys: &[u64],
 ) -> DbResult<Vec<PullRequest>> {
+    read_items(connection, repository, keys)
+}
+
+pub(super) fn issues(
+    connection: &Connection,
+    repository: &Repository,
+    keys: &[u64],
+) -> DbResult<Vec<Issue>> {
+    read_items(connection, repository, keys)
+}
+
+fn read_items<T: Activity>(
+    connection: &Connection,
+    repository: &Repository,
+    keys: &[u64],
+) -> DbResult<Vec<T>> {
     let mut statement = connection.prepare_cached(
         "SELECT payload FROM activity WHERE repository_id = ?1 AND kind = ?2 AND item_key = ?3",
     )?;
@@ -249,10 +280,9 @@ pub(super) fn pulls(
     let mut items = Vec::new();
     for key in keys {
         if let Some(payload) = statement
-            .query_row(
-                params![id, Kind::PullRequest as i64, key.to_string()],
-                |row| row.get::<_, String>(0),
-            )
+            .query_row(params![id, T::KIND as i64, key.to_string()], |row| {
+                row.get::<_, String>(0)
+            })
             .optional()?
         {
             items.push(serde_json::from_str(&payload)?);
@@ -344,6 +374,8 @@ pub(super) fn save_sync(
     snapshot.comments = upsert(&transaction, &id, &input.comments)?;
     snapshot.releases = upsert(&transaction, &id, &input.releases)?;
     snapshot.alerts = upsert(&transaction, &id, &input.alerts)?;
+    snapshot.participants_pending =
+        Some(has_pending_participants(&transaction, &input.repository)?);
     let mut delta = RepositoryDelta {
         snapshot,
         removed_issue_numbers: Vec::new(),

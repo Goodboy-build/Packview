@@ -1,6 +1,6 @@
 use crate::models::{
-    IssueComment, PageValidator, PreferenceChange, PullRequest, Repository, RepositoryDelta,
-    RepositorySnapshot, Workspace, WorkspacePreferences,
+    Issue, IssueComment, PageValidator, ParticipantCandidate, ParticipantPatch, PreferenceChange,
+    PullRequest, Repository, RepositoryDelta, RepositorySnapshot, Workspace, WorkspacePreferences,
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{
@@ -16,6 +16,7 @@ use tempfile::NamedTempFile;
 pub(crate) struct SettingsStore {
     directory: PathBuf,
     config_lock: Arc<Mutex<()>>,
+    login_refresh_lock: Arc<Mutex<()>>,
     repository_locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
 }
 
@@ -24,6 +25,7 @@ pub(crate) struct SettingsStore {
 struct SettingsFile {
     repositories: Vec<Repository>,
     cli_version: Option<String>,
+    github_login: Option<String>,
     preferences: WorkspacePreferences,
 }
 
@@ -65,6 +67,7 @@ impl SettingsStore {
         Self {
             directory,
             config_lock: Arc::default(),
+            login_refresh_lock: Arc::default(),
             repository_locks: Arc::default(),
         }
     }
@@ -90,6 +93,7 @@ impl SettingsStore {
                 .map(|repo| self.workspace_snapshot(repo))
                 .collect(),
             cli_version: config.cli_version,
+            github_login: config.github_login,
             preferences: config.preferences,
         })
     }
@@ -132,6 +136,10 @@ impl SettingsStore {
         })
     }
 
+    pub fn issues(&self, repository: &Repository, numbers: &[u64]) -> Result<Vec<Issue>, String> {
+        self.with_database(|connection| cache::issues(connection, repository, numbers))
+    }
+
     pub fn pull_requests(
         &self,
         repository: &Repository,
@@ -157,6 +165,28 @@ impl SettingsStore {
 
     pub fn save_comment(&self, repository: &Repository, item: &IssueComment) -> Result<(), String> {
         self.with_database(|connection| cache::save_comment(connection, repository, item))
+    }
+
+    pub fn participant_candidates(
+        &self,
+        repository: &Repository,
+        limit: usize,
+    ) -> Result<Vec<ParticipantCandidate>, String> {
+        self.with_database(|connection| {
+            cache::participant_candidates(connection, repository, limit)
+        })
+    }
+
+    pub fn save_participants(
+        &self,
+        repository: &Repository,
+        patches: &[ParticipantPatch],
+    ) -> Result<Vec<ParticipantPatch>, String> {
+        self.with_database(|connection| cache::save_participants(connection, repository, patches))
+    }
+
+    pub fn has_pending_participants(&self, repository: &Repository) -> Result<bool, String> {
+        self.with_database(|connection| cache::has_pending_participants(connection, repository))
     }
 
     pub fn save_sync(
@@ -237,6 +267,25 @@ impl SettingsStore {
         Ok(warning.map(|error| format!(
             "Removed {full_name} from the workspace. Packview could not delete all of its cached data. {error}"
         )))
+    }
+
+    pub fn refresh_github_login(
+        &self,
+        lookup: impl FnOnce() -> Result<String, String>,
+    ) -> Result<String, String> {
+        // Serialize identity lookups without blocking unrelated settings writes.
+        let _refresh = self
+            .login_refresh_lock
+            .lock()
+            .map_err(|error| error.to_string())?;
+        let login = lookup()?;
+        let _lock = self.config_lock.lock().map_err(|error| error.to_string())?;
+        let mut config = self.config()?;
+        if config.github_login.as_deref() != Some(&login) {
+            config.github_login = Some(login.clone());
+            self.save_config(&config)?;
+        }
+        Ok(login)
     }
 
     pub fn save_cli_version(&self, version: Option<String>) -> Result<(), String> {

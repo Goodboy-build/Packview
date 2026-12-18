@@ -3,12 +3,13 @@ use crate::{
         self,
         batch::{Activity, ProbeOutcome, RepositoryProbe},
         conditional::AlertsResult,
+        participants::ParticipantRequest,
     },
     models::{
-        AlertsAvailability, CheckStatus, IssueComment, PageValidator, PreferenceChange,
-        PullRequest, PullRequestCheckState, PullRequestCheckUpdate, RateLimits, Repository,
-        RepositoryDelta, RepositoryPage, RepositorySnapshot, SyncStatus, Workspace,
-        WorkspacePreferences,
+        AlertsAvailability, CheckStatus, IssueComment, PageValidator, ParticipantDelta,
+        ParticipantPatch, PreferenceChange, PullRequest, PullRequestCheckState,
+        PullRequestCheckUpdate, RateLimits, Repository, RepositoryDelta, RepositoryPage,
+        RepositorySnapshot, SyncStatus, Workspace, WorkspacePreferences,
     },
     settings::{DeltaCheckpoint, SettingsStore, SyncCheckpoints, SyncReplacements},
 };
@@ -54,6 +55,14 @@ pub(crate) async fn check_cli(store: State<'_, SettingsStore>) -> Result<String,
         version
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn refresh_github_login(
+    store: State<'_, SettingsStore>,
+) -> Result<String, String> {
+    let store = store.inner().clone();
+    background(move || store.refresh_github_login(github::active_login)).await
 }
 
 #[tauri::command]
@@ -369,6 +378,26 @@ fn sync(
     if store.repository(full_name)?.id != repo_id {
         return Err(repository_mismatch(&repository));
     }
+    let sparse_issues: Vec<_> = snapshot
+        .issues
+        .iter()
+        .filter(|item| item.assignees.is_none())
+        .map(|item| item.number)
+        .collect();
+    if !sparse_issues.is_empty() {
+        let mut cached_assignees: HashMap<_, _> = store
+            .issues(&repository, &sparse_issues)?
+            .into_iter()
+            .filter_map(|item| item.assignees.map(|assignees| (item.number, assignees)))
+            .collect();
+        for issue in snapshot
+            .issues
+            .iter_mut()
+            .filter(|item| item.assignees.is_none())
+        {
+            issue.assignees = cached_assignees.remove(&issue.number);
+        }
+    }
     let numbers: Vec<_> = snapshot
         .pull_requests
         .iter()
@@ -376,7 +405,7 @@ fn sync(
         .collect();
     if !numbers.is_empty() {
         let previous = store.pull_requests(&repository, &numbers)?;
-        preserve_pull_request_checks(&mut snapshot.pull_requests, previous);
+        preserve_pull_request_metadata(&mut snapshot.pull_requests, previous);
     }
     store.save_sync(&cache, replacements)
 }
@@ -441,13 +470,20 @@ fn update_history<T>(
     }
 }
 
-fn preserve_pull_request_checks(items: &mut [PullRequest], previous: Vec<PullRequest>) {
+fn preserve_pull_request_metadata(items: &mut [PullRequest], previous: Vec<PullRequest>) {
     let mut previous: HashMap<_, _> = previous
         .into_iter()
         .map(|item| (item.number, item))
         .collect();
     for item in items {
         if let Some(cached) = previous.remove(&item.number) {
+            if item.assignees.is_none() {
+                item.assignees = cached.assignees;
+            }
+            if item.requested_reviewers.is_none() {
+                item.requested_reviewers = cached.requested_reviewers;
+                item.reviewers_version = cached.reviewers_version;
+            }
             if item.head_sha.is_none() {
                 item.head_sha = cached.head_sha.clone();
             }
@@ -498,6 +534,72 @@ fn update_alerts(
             false
         }
     }
+}
+
+const MAX_PARTICIPANT_REQUESTS: usize = 40;
+
+#[tauri::command]
+pub(crate) async fn refresh_repository_participants(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+) -> Result<ParticipantDelta, String> {
+    let store = store.inner().clone();
+    background(move || refresh_participants(&store, &full_name)).await
+}
+
+fn refresh_participants(
+    store: &SettingsStore,
+    full_name: &str,
+) -> Result<ParticipantDelta, String> {
+    let repository = store.repository(full_name)?;
+    let candidates = store.participant_candidates(&repository, MAX_PARTICIPANT_REQUESTS)?;
+    let requests: Vec<_> = candidates
+        .iter()
+        .map(|candidate| ParticipantRequest {
+            number: candidate.number,
+            pull: candidate.pull,
+            assignees: candidate.assignees,
+            review_requests: candidate.review_requests,
+        })
+        .collect();
+    if requests.is_empty() {
+        return Ok(ParticipantDelta {
+            patches: Vec::new(),
+            pending: store.has_pending_participants(&repository)?,
+        });
+    }
+
+    let updates = github::participants::fetch(&repository.full_name, repository.id, &requests)?;
+    let candidates: HashMap<_, _> = candidates
+        .into_iter()
+        .map(|candidate| ((candidate.number, candidate.pull), candidate))
+        .collect();
+    let patches: Vec<_> = updates
+        .into_iter()
+        .filter_map(|update| {
+            let candidate = candidates.get(&(update.number, update.pull))?;
+            let assignees = update.assignees.filter(|_| candidate.assignees);
+            let requested_reviewers = update.review_requests.filter(|_| candidate.review_requests);
+            (assignees.is_some() || requested_reviewers.is_some()).then(|| ParticipantPatch {
+                number: update.number,
+                pull: update.pull,
+                updated_at: candidate.updated_at.clone(),
+                assignees,
+                requested_reviewers,
+            })
+        })
+        .collect();
+
+    let lock = store.repository_lock(full_name)?;
+    let _guard = lock.lock().map_err(|error| error.to_string())?;
+    if store.repository(full_name)?.id != repository.id {
+        return Err(repository_mismatch(&repository));
+    }
+    let patches = store.save_participants(&repository, &patches)?;
+    Ok(ParticipantDelta {
+        patches,
+        pending: store.has_pending_participants(&repository)?,
+    })
 }
 
 const MAX_CHECK_REQUESTS: usize = 50;

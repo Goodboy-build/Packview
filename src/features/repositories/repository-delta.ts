@@ -1,4 +1,4 @@
-import type { PullRequest, RepositoryDelta, RepositorySnapshot } from '@/lib/bindings'
+import type { Issue, PullRequest, RepositoryDelta, RepositorySnapshot } from '@/lib/bindings'
 
 function mergeRows<T>(
   cached: T[],
@@ -25,23 +25,46 @@ function mergeRows<T>(
   return [...rows.values()]
 }
 
+function mergeIssue(previous: Issue, incoming: Issue): Issue {
+  return previous.updatedAt === incoming.updatedAt && incoming.assignees === undefined && previous.assignees !== undefined
+    ? {
+      ...incoming,
+      assignees: previous.assignees
+    }
+    : incoming
+}
+
 function mergePull(previous: PullRequest, incoming: PullRequest): PullRequest {
   const headSha = incoming.headSha ?? previous.headSha
+  const sameActivityVersion = previous.updatedAt === incoming.updatedAt
+  const assignees = incoming.assignees ?? (sameActivityVersion ? previous.assignees : undefined)
+  const preserveReviewers = sameActivityVersion && (incoming.requestedReviewers === undefined
+    || (previous.reviewersVersion === incoming.updatedAt && incoming.reviewersVersion !== incoming.updatedAt))
+
+  const requestedReviewers = preserveReviewers ? previous.requestedReviewers : incoming.requestedReviewers
+  const reviewersVersion = preserveReviewers ? previous.reviewersVersion : incoming.reviewersVersion
   const checks = previous.checks
   if (checks && headSha === (checks.headSha ?? previous.headSha)
     && (!incoming.checks || Date.parse(incoming.checks.updatedAt) < Date.parse(checks.updatedAt))) {
     return {
       ...incoming,
       headSha,
+      assignees,
+      requestedReviewers,
+      reviewersVersion,
       checks
     }
   }
 
-  return incoming.headSha === headSha
+  return incoming.headSha === headSha && incoming.assignees === assignees && incoming.requestedReviewers === requestedReviewers
+    && incoming.reviewersVersion === reviewersVersion
     ? incoming
     : {
       ...incoming,
-      headSha
+      headSha,
+      assignees,
+      requestedReviewers,
+      reviewersVersion
     }
 }
 
@@ -49,7 +72,7 @@ export function mergeRepositoryDelta(cached: RepositorySnapshot, delta: Reposito
   const { snapshot } = delta
   return {
     ...snapshot,
-    issues: mergeRows(cached.issues, snapshot.issues, delta.removedIssueNumbers, issue => issue.number),
+    issues: mergeRows(cached.issues, snapshot.issues, delta.removedIssueNumbers, issue => issue.number, mergeIssue),
     pullRequests: mergeRows(cached.pullRequests, snapshot.pullRequests, delta.removedPullRequestNumbers, pull => pull.number, mergePull),
     releases: mergeRows(cached.releases, snapshot.releases, delta.removedReleaseIds, release => release.id),
     alerts: mergeRows(cached.alerts, snapshot.alerts, delta.removedAlertNumbers, alert => alert.number),

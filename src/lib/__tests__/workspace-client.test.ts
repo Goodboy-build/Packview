@@ -27,3 +27,24 @@ describe('workspace sync', () => {
     expect(invoke).toHaveBeenNthCalledWith(2, 'sync_repository', { fullName: 'pack/first' })
   })
 })
+
+describe('GitHub account refresh IPC', () => {
+  it('asks the desktop backend to verify the active account without client-supplied identity', async () => {
+    vi.mocked(invoke).mockClear().mockResolvedValueOnce('pack-user')
+    await expect(workspaceClient.refreshGithubLogin()).resolves.toBe('pack-user')
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('refresh_github_login')
+  })
+})
+
+describe('participant metadata IPC', () => {
+  it('requests a bounded native batch for one repository without sending item rows', async () => {
+    const delta = {
+      patches: [],
+      pending: true
+    }
+
+    vi.mocked(invoke).mockClear().mockResolvedValueOnce(delta)
+    await expect(workspaceClient.refreshParticipants('pack/first')).resolves.toEqual(delta)
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('refresh_repository_participants', { fullName: 'pack/first' })
+  })
+})

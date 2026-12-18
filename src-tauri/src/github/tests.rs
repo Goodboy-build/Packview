@@ -30,6 +30,7 @@ fn distinguishes_issues_from_pull_requests_in_the_issues_response() {
         "state": "open",
         "html_url": "https://github.com/acme/demo/issues/7",
         "user": null,
+        "assignees": [{"login": "person-a"}],
         "labels": [
             {"name": "bug", "color": "aB123f"},
             {"name": "missing"},
@@ -58,6 +59,10 @@ fn distinguishes_issues_from_pull_requests_in_the_issues_response() {
         ]
     );
     assert_eq!(issue.author, None);
+    assert_eq!(
+        issue.assignees.as_deref(),
+        Some(["person-a".to_owned()].as_slice())
+    );
 
     entry["pull_request"] =
         serde_json::json!({"url": "https://api.github.com/repos/acme/demo/pulls/7"});
@@ -65,6 +70,7 @@ fn distinguishes_issues_from_pull_requests_in_the_issues_response() {
     assert!(issue.pull_request.is_some());
 
     entry["draft"] = serde_json::json!(false);
+    entry["requested_reviewers"] = serde_json::json!([{"login": "person-b"}]);
     entry["user"] = serde_json::json!({
         "login": "automation[bot]",
         "avatar_url": "https://avatars.githubusercontent.com/in/123?v=4"
@@ -72,6 +78,14 @@ fn distinguishes_issues_from_pull_requests_in_the_issues_response() {
     let pull_request = PullRequest::from(serde_json::from_value::<ApiPullRequest>(entry).unwrap());
     assert_eq!(pull_request.labels, Issue::from(issue).labels);
     assert_eq!(pull_request.author.as_deref(), Some("automation[bot]"));
+    assert_eq!(
+        pull_request.requested_reviewers.as_deref(),
+        Some(["person-b".to_owned()].as_slice())
+    );
+    assert_eq!(
+        pull_request.reviewers_version.as_deref(),
+        Some(pull_request.updated_at.as_str())
+    );
     assert_eq!(
         pull_request.author_avatar_url.as_deref(),
         Some("https://avatars.githubusercontent.com/in/123?v=4")

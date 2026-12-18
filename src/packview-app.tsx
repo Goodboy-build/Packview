@@ -25,7 +25,7 @@ import { errorMessage, workspaceClient } from '@/lib/workspace-client'
 
 export function App() {
   const [active, setActive] = useState<string | null>(null)
-  const workspace = useWorkspace(active?.includes('/') ? active : null)
+  const workspace = useWorkspace(active)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerAddError, setPickerAddError] = useState<string | null>(null)
@@ -106,6 +106,7 @@ export function App() {
 
   function sync() {
     setDismissedError(null)
+    workspace.refreshGithubLogin()
     void workspace.sync(scope.map(snapshot => snapshot.repository.fullName))
   }
 
@@ -142,7 +143,10 @@ export function App() {
               excluded
             })
           }}
-          onSyncRepository={fullName => workspace.sync([fullName])}
+          onSyncRepository={fullName => {
+            workspace.refreshGithubLogin()
+            workspace.sync([fullName])
+          }}
           onOpenRepository={repository => openRepository(repository.url)}
           onRemoveRepository={setRemovalTarget}
           onAdd={openPicker}
@@ -290,6 +294,7 @@ export function App() {
           setPickerAddError(null)
           setPickerOpen(next)
         }}
+        onRefresh={workspace.refreshGithubLogin}
         onAdd={workspace.add}
         onAdded={select}
         onBackgroundFailure={message => {

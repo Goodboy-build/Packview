@@ -3,6 +3,7 @@ pub(crate) mod ci;
 
 mod cli;
 pub(crate) mod conditional;
+pub(crate) mod participants;
 pub(crate) mod rate_limits;
 mod response;
 
@@ -13,6 +14,21 @@ use response::{ApiComment, ApiIssue, ApiPullRequest, ApiRepository};
 
 pub(crate) fn check_cli() -> Result<String, String> {
     Cli::find()?.version()
+}
+
+pub(crate) fn active_login() -> Result<String, String> {
+    #[derive(serde::Deserialize)]
+    struct ActiveUser {
+        login: String,
+    }
+
+    let mut cli = Cli::find()?;
+    cli.set_timeout(std::time::Duration::from_secs(8));
+    let user: ActiveUser = cli.get("user")?;
+    if user.login.trim().is_empty() {
+        return Err("GitHub did not return an active login.".into());
+    }
+    Ok(user.login)
 }
 
 pub(crate) fn validate_repository(full_name: &str) -> Result<(), String> {

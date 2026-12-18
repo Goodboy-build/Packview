@@ -6,7 +6,7 @@ export type RepositoryPage = { repositories: Array<Repository>, nextCursor: stri
 
 export type Label = { name: string, color: string | null }
 
-export type Issue = { number: number, title: string, body: string | null, state: string, url: string, author: string | null, authorAvatarUrl?: string, labels: Array<Label>, createdAt: string, updatedAt: string, closedAt: string | null }
+export type Issue = { number: number, title: string, body: string | null, state: string, url: string, author: string | null, authorAvatarUrl?: string, labels: Array<Label>, assignees?: Array<string>, createdAt: string, updatedAt: string, closedAt: string | null }
 
 export type CheckJob = { name: string, workflow: string | null, state: string }
 
@@ -16,7 +16,7 @@ export type PullRequestCheckState = { headSha: string | null, status: CheckStatu
 
 export type PullRequestCheckUpdate = { number: number, previousHeadSha: string | null, checks: PullRequestCheckState }
 
-export type PullRequest = { number: number, title: string, body: string | null, state: string, url: string, author: string | null, authorAvatarUrl?: string, labels: Array<Label>, createdAt: string, updatedAt: string, closedAt: string | null, mergedAt: string | null, draft: boolean, headSha?: string, checks?: PullRequestCheckState }
+export type PullRequest = { number: number, title: string, body: string | null, state: string, url: string, author: string | null, authorAvatarUrl?: string, labels: Array<Label>, assignees?: Array<string>, requestedReviewers?: Array<string>, reviewersVersion?: string, createdAt: string, updatedAt: string, closedAt: string | null, mergedAt: string | null, draft: boolean, headSha?: string, checks?: PullRequestCheckState }
 
 export type Release = { id: number, tagName: string, name: string | null, body: string | null, url: string, author: string | null, authorAvatarUrl?: string, createdAt: string, publishedAt: string | null, draft: boolean, prerelease: boolean }
 
@@ -28,9 +28,13 @@ export type SyncStatus = { lastSyncedAt: string | null, error: string | null }
 
 export type AlertsAvailability = 'unknown' | 'enabled' | 'disabled' | 'inaccessible'
 
-export type RepositorySnapshot = { repository: Repository, issues: Array<Issue>, pullRequests: Array<PullRequest>, releases: Array<Release>, alerts: Array<Alert>, comments: Array<IssueComment>, issuesStatus: SyncStatus, pullRequestsStatus: SyncStatus, releasesStatus: SyncStatus, alertsStatus: SyncStatus, alertsAvailability: AlertsAvailability, commentsStatus: SyncStatus }
+export type RepositorySnapshot = { repository: Repository, issues: Array<Issue>, pullRequests: Array<PullRequest>, releases: Array<Release>, alerts: Array<Alert>, comments: Array<IssueComment>, issuesStatus: SyncStatus, pullRequestsStatus: SyncStatus, releasesStatus: SyncStatus, alertsStatus: SyncStatus, alertsAvailability: AlertsAvailability, commentsStatus: SyncStatus, participantsPending?: boolean }
 
 export type RepositoryDelta = { snapshot: RepositorySnapshot, removedIssueNumbers: Array<number>, removedPullRequestNumbers: Array<number>, removedCommentIds: Array<number>, removedReleaseIds: Array<number>, removedAlertNumbers: Array<number> }
+
+export type ParticipantPatch = { number: number, pull: boolean, updatedAt: string, assignees?: Array<string>, requestedReviewers?: Array<string> }
+
+export type ParticipantDelta = { patches: Array<ParticipantPatch>, pending: boolean }
 
 export type RateLimit = { remaining: number, limit: number, reset: number }
 
@@ -40,4 +44,4 @@ export type WorkspacePreferences = { detailWidth: number | null, excludedReposit
 
 export type PreferenceChange = { 'kind': 'detailWidth', width: number } | { 'kind': 'excludedRepository', fullName: string, excluded: boolean }
 
-export type Workspace = { repositories: Array<RepositorySnapshot>, cliVersion: string | null, preferences: WorkspacePreferences }
+export type Workspace = { repositories: Array<RepositorySnapshot>, cliVersion: string | null, githubLogin: string | null, preferences: WorkspacePreferences }

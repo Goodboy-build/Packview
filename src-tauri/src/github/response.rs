@@ -33,6 +33,10 @@ fn author_fields(user: Option<User>) -> (Option<String>, Option<String>) {
         .unwrap_or_default()
 }
 
+fn logins(users: Option<Vec<User>>) -> Option<Vec<String>> {
+    users.map(|users| users.into_iter().map(|user| user.login).collect())
+}
+
 #[derive(Deserialize)]
 struct Conversation {
     number: u64,
@@ -41,6 +45,7 @@ struct Conversation {
     state: String,
     html_url: String,
     user: Option<User>,
+    assignees: Option<Vec<User>>,
     labels: Vec<Label>,
     created_at: String,
     updated_at: String,
@@ -81,6 +86,7 @@ impl ApiIssue {
             merged_at,
             draft,
             head: None,
+            requested_reviewers: None,
         }
         .into())
     }
@@ -99,6 +105,7 @@ impl From<ApiIssue> for Issue {
             author,
             author_avatar_url,
             labels: issue.labels,
+            assignees: logins(issue.assignees),
             created_at: issue.created_at,
             updated_at: issue.updated_at,
             closed_at: issue.closed_at,
@@ -113,6 +120,7 @@ pub(super) struct ApiPullRequest {
     merged_at: Option<String>,
     draft: bool,
     head: Option<PullRequestHead>,
+    requested_reviewers: Option<Vec<User>>,
 }
 
 #[derive(Deserialize)]
@@ -124,6 +132,14 @@ impl From<ApiPullRequest> for PullRequest {
     fn from(pr: ApiPullRequest) -> Self {
         let conversation = pr.conversation;
         let (author, author_avatar_url) = author_fields(conversation.user);
+        let requested_reviewers = if conversation.state == "closed" {
+            Some(Vec::new())
+        } else {
+            logins(pr.requested_reviewers)
+        };
+        let reviewers_version = requested_reviewers
+            .as_ref()
+            .map(|_| conversation.updated_at.clone());
         Self {
             number: conversation.number,
             title: conversation.title,
@@ -133,6 +149,9 @@ impl From<ApiPullRequest> for PullRequest {
             author,
             author_avatar_url,
             labels: conversation.labels,
+            assignees: logins(conversation.assignees),
+            requested_reviewers,
+            reviewers_version,
             created_at: conversation.created_at,
             updated_at: conversation.updated_at,
             closed_at: conversation.closed_at,
