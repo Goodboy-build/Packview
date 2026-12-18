@@ -11,7 +11,7 @@ Vite prints the local URL. Run `pnpm build:website` to build the static site int
 
 [Vercel](../vercel.json) builds from the repository root. The root `dist/` directory belongs to the desktop app.
 
-- `public/packview.png` links to the screenshot in `.github/screenshots/`, and `public/social.png` links to the social card in `.github/banner/`. Build from a checkout that preserves symlinks. Vite copies both images into the output.
-- The Packview logo, moonlit scene, branches, browser icons and social card come from the goodboy.build brand asset library. Keep the hero text live in HTML and use the social card for link previews.
+- `public/packview.png` links to the dashboard screenshot with sample repository data in `.github/screenshots/`, and `public/social.png` links to the social card in `.github/banner/`. Build from a checkout that preserves symlinks. Vite copies both images into the output.
+- The Packview logo, moonlit scene, branches, browser icons, and social card come from the goodboy.build brand asset library. The animated branches are inline SVG. Keep the hero text live in HTML and use the social card for link previews.
 - Geist Latin is distributed with its [SIL Open Font License](public/fonts/geist-license.txt).
-- Check the dashboard screenshot link and setup command copy button when updating the site. Clipboard access requires a secure context, such as HTTPS or localhost.
+- After updating the site, check that **View dashboard** opens the preview dialog, the screenshot below opens at full size, and **Copy commands** copies the setup commands. Clipboard access requires a secure context, such as HTTPS or localhost.
