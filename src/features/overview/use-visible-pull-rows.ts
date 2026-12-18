@@ -1,7 +1,9 @@
-import { type RefObject, useEffect, useEffectEvent, useRef } from 'react'
+import { type RefObject, useEffect, useEffectEvent, useMemo, useRef } from 'react'
 
 import type { FeedItem } from './feed-items'
 import type { VisiblePullCheck } from '@/features/repositories/visible-pull-checks'
+
+const pullRowSelector = '[data-pull-row]'
 
 export function useVisiblePullRows(
   scroll: RefObject<HTMLDivElement | null>,
@@ -10,10 +12,25 @@ export function useVisiblePullRows(
   enabled: boolean,
   onVisiblePullChecks?: (targets: VisiblePullCheck[]) => void
 ) {
-  const intersections = useRef(new Set<string>())
-  const observedRows = useRef(new Map<string, HTMLElement>())
-  const observer = useRef<IntersectionObserver | null>(null)
-  const rowKey = items.filter(item => item.kind === 'pull').map(item => item.id).join('\n')
+  const intersections = useRef(new Map<HTMLElement, string>())
+  const targets = useMemo(() => {
+    const byId = new Map<string, VisiblePullCheck>()
+    for (const item of items) {
+      if (item.kind === 'pull' && item.number !== null && item.repositoryId !== undefined) {
+        byId.set(item.id, {
+          id: item.id,
+          repo: item.repo,
+          repositoryId: item.repositoryId,
+          number: item.number,
+          headSha: item.headSha ?? null,
+          updatedAt: item.updatedAt
+        })
+      }
+    }
+
+    return byId
+  }, [items])
+
   const publish = useEffectEvent(() => {
     const detailOverlay = selectedItemId && !window.matchMedia('(min-width: 1000px)').matches
     if (!enabled || detailOverlay || document.visibilityState === 'hidden') {
@@ -21,17 +38,11 @@ export function useVisiblePullRows(
       return
     }
 
-    onVisiblePullChecks?.(items.flatMap(item => item.kind === 'pull' && item.number !== null
-      && item.repositoryId !== undefined && intersections.current.has(item.id)
-      ? [{
-        id: item.id,
-        repo: item.repo,
-        repositoryId: item.repositoryId,
-        number: item.number,
-        headSha: item.headSha ?? null,
-        updatedAt: item.updatedAt
-      }]
-      : []))
+    const visible = new Set(intersections.current.values())
+    onVisiblePullChecks?.(Array.from(visible).flatMap(id => {
+      const target = targets.get(id)
+      return target ? [target] : []
+    }))
   })
 
   useEffect(() => {
@@ -41,35 +52,95 @@ export function useVisiblePullRows(
     }
 
     const inView = intersections.current
-    const rows = observedRows.current
+    const observedRows = new Map<HTMLElement, string>()
     const media = window.matchMedia('(min-width: 1000px)')
     const updateVisibility = () => publish()
     const viewport = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const id = (entry.target as HTMLElement).dataset.itemId
-        if (id && rows.get(id) === entry.target) {
-          if (entry.isIntersecting && entry.intersectionRatio > 0) {
-            inView.add(id)
-          } else {
-            inView.delete(id)
+      let changed = false
+      for (const { target, isIntersecting, intersectionRatio } of entries) {
+        if (target instanceof HTMLElement) {
+          const id = observedRows.get(target)
+          if (!id) {
+            continue
+          }
+
+          if (isIntersecting && intersectionRatio > 0) {
+            if (inView.get(target) !== id) {
+              inView.set(target, id)
+              changed = true
+            }
+          } else if (inView.delete(target)) {
+            changed = true
           }
         }
       }
 
-      publish()
+      if (changed) {
+        publish()
+      }
     }, {
       root,
       threshold: 0.01,
       rootMargin: '-32px 0px 0px'
     })
 
-    observer.current = viewport
+    function reconcileRow(row: HTMLElement) {
+      const id = row.matches(pullRowSelector) && root?.contains(row)
+        ? row.dataset.pullId ?? row.dataset.itemId
+        : undefined
+
+      if (observedRows.get(row) === id) {
+        return
+      }
+
+      if (observedRows.delete(row)) {
+        viewport.unobserve(row)
+        inView.delete(row)
+      }
+
+      if (id) {
+        observedRows.set(row, id)
+        viewport.observe(row)
+      }
+    }
+
+    function reconcileSubtree(node: Node) {
+      if (node instanceof HTMLElement) {
+        reconcileRow(node)
+        node.querySelectorAll<HTMLElement>(pullRowSelector).forEach(reconcileRow)
+      }
+    }
+
+    root.querySelectorAll<HTMLElement>(pullRowSelector).forEach(reconcileRow)
+    const changes = new MutationObserver(records => {
+      const previousCount = inView.size
+      for (const record of records) {
+        if (record.type === 'attributes' && record.target instanceof HTMLElement) {
+          reconcileRow(record.target)
+        }
+
+        record.addedNodes.forEach(reconcileSubtree)
+        record.removedNodes.forEach(reconcileSubtree)
+      }
+
+      if (inView.size !== previousCount) {
+        publish()
+      }
+    })
+
+    changes.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-pull-row', 'data-pull-id', 'data-item-id']
+    })
+
     media.addEventListener('change', updateVisibility)
     document.addEventListener('visibilitychange', updateVisibility)
     return () => {
+      changes.disconnect()
       viewport.disconnect()
-      observer.current = null
-      rows.clear()
+      observedRows.clear()
       inView.clear()
       publish()
       media.removeEventListener('change', updateVisibility)
@@ -78,39 +149,6 @@ export function useVisiblePullRows(
   }, [enabled, scroll])
 
   useEffect(() => {
-    const viewport = observer.current
-    if (!viewport) {
-      return
-    }
-
-    const previousRows = observedRows.current
-    const nextRows = new Map<string, HTMLElement>()
-    for (const row of scroll.current?.querySelectorAll<HTMLElement>('[data-pull-row]') ?? []) {
-      const id = row.dataset.itemId
-      if (id) {
-        nextRows.set(id, row)
-      }
-    }
-
-    for (const [id, row] of previousRows) {
-      if (nextRows.get(id) !== row) {
-        viewport.unobserve(row)
-        previousRows.delete(id)
-        intersections.current.delete(id)
-      }
-    }
-
-    for (const [id, row] of nextRows) {
-      if (!previousRows.has(id)) {
-        previousRows.set(id, row)
-        viewport.observe(row)
-      }
-    }
-
     publish()
-  }, [enabled, rowKey, scroll])
-
-  useEffect(() => {
-    publish()
-  }, [enabled, items, selectedItemId])
+  }, [enabled, targets, selectedItemId])
 }

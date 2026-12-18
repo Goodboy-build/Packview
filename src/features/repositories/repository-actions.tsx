@@ -55,7 +55,7 @@ export function RepositoryActions({
             <Menu.Item
               className={itemStyle}
               onClick={() => onSetExcluded(!excluded)}
-            >{excluded ? 'Include in All repositories' : 'Exclude from All repositories'}</Menu.Item>
+            >{excluded ? 'Include in Dashboard' : 'Exclude from Dashboard'}</Menu.Item>
             <Menu.Item
               className={itemStyle}
               onClick={onSync}

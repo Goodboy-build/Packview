@@ -49,10 +49,10 @@ const snapshot: RepositorySnapshot = {
   commentsStatus: status
 }
 
-function renderSidebar(repository: RepositorySnapshot, repositories = [repository]) {
+function renderSidebar(repository: RepositorySnapshot, repositories = [repository], active: string | null = repository.repository.fullName) {
   return renderToStaticMarkup(createElement(WorkspaceSidebar, {
     repositories,
-    active: repository.repository.fullName,
+    active,
     cliVersion: '2.82.1',
     syncing: [],
     excludedRepositories: ['Northstar/Desktop'],
@@ -66,11 +66,17 @@ function renderSidebar(repository: RepositorySnapshot, repositories = [repositor
 }
 
 describe('repository rows', () => {
+  it('labels the global page Dashboard and exposes its selected state', () => {
+    const markup = renderSidebar(snapshot, [snapshot], null)
+    expect(markup).toContain('aria-current="page" aria-label="Dashboard"')
+    expect(markup).toContain('>Dashboard</span>')
+  })
+
   it('keeps an excluded mixed-case repository selectable and exposes a separate actions menu', () => {
     const markup = renderSidebar(snapshot)
 
     expect(markup).toContain('aria-current="page" aria-label="Northstar/Desktop, Last activity')
-    expect(markup).toContain('excluded from All repositories, 1 open Dependabot alert"')
+    expect(markup).toContain('excluded from Dashboard, 1 open Dependabot alert"')
     expect(markup).toContain('aria-label="Actions for Northstar/Desktop"')
     expect(markup).toContain('aria-haspopup="menu"')
     expect(markup).not.toContain('Repository description')

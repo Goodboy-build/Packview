@@ -10,13 +10,15 @@ Click **Add repository**, beside the Git icon in the sidebar, to browse the repo
 
 ## Browse activity
 
-In the sidebar, select **All repositories**, an owner, or a single repository. A divider separates owner groups, each showing its three most recently active repositories. Selecting an owner opens all its tracked repositories. Use **Show N more** to expand the list or **Show less** to shorten it. Expanded lists reset when Packview reopens. Repository icons are teal for cached GitHub activity in the past 24 hours, blue for activity in the past week, and muted for older or unknown activity.
+In the sidebar, select **Dashboard**, an owner, or a single repository. A divider separates owner groups, each showing its three most recently active repositories. Selecting an owner opens all its tracked repositories. Use **Show N more** to expand the list or **Show less** to shorten it. Expanded lists reset when Packview reopens. Repository icons are teal for cached GitHub activity in the past 24 hours, blue for activity in the past week, and muted for older or unknown activity.
 
 When you hover over a repository row or focus it with the keyboard, the **…** menu replaces the Dependabot count badge. From there you can sync the repository, open it in GitHub, or remove it.
 
-Choose **Exclude from All repositories** in the repository’s **…** menu to hide it from the combined dashboard, feed, and search. Packview keeps syncing it, and you can still find it in its owner’s view or select it directly. Choose **Include in All repositories** to restore it to the combined view.
+Choose **Exclude from Dashboard** in the repository’s **…** menu to hide it from the combined dashboard, feed, and search. Packview keeps syncing it, and you can still find it in its owner’s view or select it directly. Choose **Include in Dashboard** to restore it to the combined view.
 
-The **All** tab shows a dashboard for the selected scope above the searchable feed. It summarizes open issues, open pull requests (including drafts), published releases, and open Dependabot alerts by severity. The **Last 30 days** trends count issues and pull requests created and releases published on each day. The dashboard uses cached data and gives way to the feed while you search or open an item. Select a dashboard card to jump to its activity tab.
+In **Dashboard**, **Repository health** summarizes open issues, open pull requests, published releases, and open Dependabot alerts across included repositories. The metric mini charts show 30 days of daily counts for issues and pull requests created, releases and prereleases published, and alerts created that are still open. Sort **Repository comparison** with the menu or select **Open issues**, **Open PRs**, or **Top alerts** in the table header. Select the same header again to reverse the order. The sort menu stays in sync. Each repository’s 30-day sparkline counts new issues, pull requests, and known open alerts, plus published releases. Select a repository in the comparison to narrow **Recent activity**, then choose **Clear scope** to see all included repositories again.
+
+Owner and repository views keep their own summaries and 30-day trends on the **All** tab.
 
 The **All** tab’s activity feed and search include open issues, open pull requests including drafts, releases, and open Dependabot alerts. For closed issues and closed or merged pull requests, use the state filter in the **Issues** or **Pull requests** tab. Both tabs default to **Open**. Search includes cached item details and issue comments. Issue and pull request labels use a soft tint from their GitHub color, with text adjusted for contrast and a neutral style when no color is available.
 

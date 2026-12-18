@@ -7,11 +7,31 @@ function dayKey(date: Date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
 }
 
-export function summarizeDashboard(items: readonly FeedItem[], now = new Date()) {
+export function dashboardCalendar(now: Date) {
   const days = Array.from({ length: dayCount }, (_, index) =>
     new Date(now.getFullYear(), now.getMonth(), now.getDate() - (dayCount - 1 - index)))
 
   const indexes = new Map(days.map((day, index) => [dayKey(day), index]))
+  return {
+    days,
+    indexFor: (timestamp: string) => indexes.get(dayKey(new Date(timestamp)))
+  }
+}
+
+export function dashboardAlertSeverity(severity: string | null) {
+  const lower = severity?.toLowerCase()
+  const normalized = lower === 'moderate' ? 'medium' : lower
+  return severities.find(value => value === normalized) ?? 'unknown'
+}
+
+export function dashboardActivityTimestamp(item: FeedItem) {
+  return item.kind === 'release'
+    ? (item.state === 'published' || item.state === 'prerelease') && item.publishedAt
+    : item.createdAt
+}
+
+export function summarizeDashboard(items: readonly FeedItem[], now = new Date()) {
+  const { days, indexFor } = dashboardCalendar(now)
   const trends = {
     issue: Array<number>(dayCount).fill(0),
     pull: Array<number>(dayCount).fill(0),
@@ -33,9 +53,7 @@ export function summarizeDashboard(items: readonly FeedItem[], now = new Date())
     if (item.kind === 'alert') {
       if (item.state === 'open') {
         openAlerts++
-        const severity = item.severity?.toLowerCase()
-        const normalized = severity === 'moderate' ? 'medium' : severity
-        alerts[severities.find(value => value === normalized) ?? 'unknown']++
+        alerts[dashboardAlertSeverity(item.severity)]++
       }
 
       continue
@@ -49,12 +67,10 @@ export function summarizeDashboard(items: readonly FeedItem[], now = new Date())
       openPulls++
     }
 
-    const timestamp = item.kind === 'release'
-      ? (item.state === 'published' || item.state === 'prerelease') && item.publishedAt
-      : item.createdAt
+    const timestamp = dashboardActivityTimestamp(item)
 
     if (timestamp) {
-      const index = indexes.get(dayKey(new Date(timestamp)))
+      const index = indexFor(timestamp)
       if (index !== undefined) {
         trends[item.kind][index]++
       }

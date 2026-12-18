@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@base-ui/react/button'
 import { Input } from '@base-ui/react/input'
 import {
@@ -7,7 +7,10 @@ import {
 
 import './overview.css'
 
+import type { Repository } from '@/lib/bindings'
+
 import { Dashboard } from '@/features/dashboard/dashboard'
+import { RepositoryHealthDashboard } from '@/features/dashboard/repository-health-dashboard'
 import { LabelBadge } from '@/features/detail/label-badge'
 import { samePullCheckVersion, type VisiblePullCheck } from '@/features/repositories/visible-pull-checks'
 
@@ -21,6 +24,8 @@ import { useVisiblePullRows } from './use-visible-pull-rows'
 
 interface OverviewProps {
   items: readonly FeedItem[]
+  dashboardRepositories?: readonly Repository[]
+  dashboardSelection?: number
   currentLogin?: string | null
   currentLoginStatus?: 'checking' | 'available' | 'unavailable' | 'stale'
   participantStatus?: 'loading' | 'unavailable' | 'complete'
@@ -28,7 +33,7 @@ interface OverviewProps {
   allRepositoriesExcluded?: boolean
   initialSync?: 'queued' | 'syncing' | null
   selectedItemId: string | null
-  onSelect: (id: string) => void
+  onSelect: (id: string, origin: HTMLButtonElement) => void
   onVisiblePullChecks?: (targets: VisiblePullCheck[]) => void
   loadingPullChecks?: ReadonlyMap<string, VisiblePullCheck>
 }
@@ -79,10 +84,13 @@ const states = [
 const pageSize = 100
 
 export function Overview({
-  items, currentLogin = null, currentLoginStatus, participantStatus, alertsStatus, allRepositoriesExcluded, initialSync,
+  items, dashboardRepositories, dashboardSelection, currentLogin = null, currentLoginStatus, participantStatus, alertsStatus, allRepositoriesExcluded, initialSync,
   selectedItemId, onSelect, onVisiblePullChecks, loadingPullChecks
 }: OverviewProps) {
   const pendingInitialSync = items.length === 0 ? initialSync : null
+  const isGlobalDashboard = dashboardRepositories !== undefined
+  const [wasGlobalDashboard, setWasGlobalDashboard] = useState(isGlobalDashboard)
+  const [previousDashboardSelection, setPreviousDashboardSelection] = useState(dashboardSelection)
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
   const [personalMode, setPersonalMode] = useState<PersonalFeedMode>('all')
@@ -94,6 +102,18 @@ export function Overview({
   const categoriesRef = useRef<HTMLDivElement>(null)
   const focusCategory = useRef<FeedKind | null>(null)
   const previousSelection = useRef<string | null>(null)
+
+  if (wasGlobalDashboard !== isGlobalDashboard || previousDashboardSelection !== dashboardSelection) {
+    setWasGlobalDashboard(isGlobalDashboard)
+    setPreviousDashboardSelection(dashboardSelection)
+    if (isGlobalDashboard) {
+      setKind('all')
+      setState('all')
+      setQuery('')
+      setPage(0)
+    }
+  }
+
   const hasStateFilter = kind === 'issue' || kind === 'pull'
   const stateFilter = hasStateFilter ? state : 'all'
 
@@ -114,7 +134,6 @@ export function Overview({
   const currentPage = Math.min(page, lastPage)
   const start = currentPage * pageSize
   const visible = useMemo(() => filtered.slice(start, start + pageSize), [filtered, start])
-  useVisiblePullRows(scroll, visible, selectedItemId, !allRepositoriesExcluded, onVisiblePullChecks)
   const alertStatus = dashboardAlertStatus(alertsStatus)
   const alertsDisabled = kind === 'alert' && alertStatus === 'disabled'
   const hasActivityFilters = Boolean(query.trim()) || personalMode !== 'all'
@@ -135,11 +154,14 @@ export function Overview({
     ? 'GitHub does not provide access to Dependabot alerts for this view.'
     : 'GitHub does not provide access to Dependabot alerts for some repositories.'
 
-  const hasDashboardData = items.length > 0 || alertsStatus?.some(status => status.lastSyncedAt
+  const hasDashboardData = Boolean(dashboardRepositories?.length) || items.length > 0 || alertsStatus?.some(status => status.lastSyncedAt
     || status.availability === 'disabled' || status.availability === 'inaccessible')
 
   const showDashboard = kind === 'all' && currentPage === 0 && !query.trim()
-    && !deferredQuery.trim() && !selectedItemId && !pendingInitialSync && hasDashboardData
+    && !deferredQuery.trim() && (isGlobalDashboard || !selectedItemId) && !pendingInitialSync && hasDashboardData
+
+  const pullCheckItems = showDashboard && isGlobalDashboard ? filtered : visible
+  useVisiblePullRows(scroll, pullCheckItems, selectedItemId, !allRepositoriesExcluded, onVisiblePullChecks)
 
   let resultsTitle = `${filtered.length.toLocaleString()} ${filtered.length === 1 ? 'result' : 'results'}`
   if (showDashboard && personalMode === 'all') {
@@ -200,6 +222,12 @@ export function Overview({
     }
   }, [kind])
 
+  useLayoutEffect(() => {
+    if (isGlobalDashboard) {
+      scroll.current?.scrollTo(0, 0)
+    }
+  }, [dashboardSelection, isGlobalDashboard])
+
   function navigateFromDashboard(nextKind: FeedKind, nextState = defaultFeedState(nextKind)) {
     focusCategory.current = nextKind
     setPersonalMode('all')
@@ -233,7 +261,7 @@ export function Overview({
         />
         <p className='text-sm font-medium'>No repositories included</p>
         <p className='max-w-sm text-xs text-muted-foreground'>
-          Open a repository’s menu in the sidebar and choose “Include in All repositories”.
+          Open a repository’s menu in the sidebar and choose “Include in Dashboard”.
         </p>
       </section>
     )
@@ -333,7 +361,20 @@ export function Overview({
         ref={scroll}
         aria-busy={deferredQuery !== query}
       >
-        {showDashboard && (
+        {showDashboard && dashboardRepositories !== undefined && (
+          <RepositoryHealthDashboard
+            repositories={dashboardRepositories}
+            items={items}
+            alertsStatus={alertsStatus}
+            activity={filtered}
+            activityFilterLabel={personalMode === 'my-work' ? 'My work' : undefined}
+            selectedItemId={selectedItemId}
+            onSelect={onSelect}
+            onNavigate={navigateFromDashboard}
+            loadingPullChecks={loadingPullChecks}
+          />
+        )}
+        {showDashboard && dashboardRepositories === undefined && (
           <Dashboard
             items={items}
             alertStatus={alertStatus}
@@ -387,7 +428,7 @@ export function Overview({
                     data-item-id={item.id}
                     data-pull-row={item.kind === 'pull' ? '' : undefined}
                     aria-current={selectedItemId === item.id ? 'true' : undefined}
-                    onClick={() => onSelect(item.id)}
+                    onClick={event => onSelect(item.id, event.currentTarget)}
                     onKeyDown={(event) => {
                       let next: number
                       switch (event.key) {

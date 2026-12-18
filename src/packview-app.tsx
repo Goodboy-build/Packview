@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
-import { ExternalLink, Layers2, RefreshCw, Trash2, X } from 'lucide-react'
+import { ExternalLink, Layers2, LayoutDashboard, RefreshCw, Trash2, X } from 'lucide-react'
 
 import type { Repository } from '@/lib/bindings'
 
@@ -25,6 +25,7 @@ import { errorMessage, workspaceClient } from '@/lib/workspace-client'
 
 export function App() {
   const [active, setActive] = useState<string | null>(null)
+  const [dashboardSelection, setDashboardSelection] = useState(0)
   const workspace = useWorkspace(active)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -37,6 +38,19 @@ export function App() {
   const visible = useMemo(
     () => activityRepositoriesForView(workspace.repositories, active, workspace.preferences.excludedRepositories),
     [active, workspace.repositories, workspace.preferences.excludedRepositories]
+  )
+
+  const dashboardRepositories = useMemo(
+    () => active === null ? visible.map(snapshot => snapshot.repository) : undefined,
+    [active, visible]
+  )
+
+  const alertsStatus = useMemo(
+    () => scopedAlertStatuses(visible, workspace.syncErrors).map((status, index) => ({
+      ...status,
+      availability: visible[index].alertsAvailability
+    })),
+    [visible, workspace.syncErrors]
   )
 
   useEffect(() => {
@@ -57,6 +71,7 @@ export function App() {
 
   const items = useActivityItems(visible)
   const repo = active?.includes('/') ? visible[0]?.repository : undefined
+  const ScopeIcon = active === null ? LayoutDashboard : Layers2
   let syncAction = 'Sync all repositories'
   if (repo) {
     syncAction = 'Sync repository'
@@ -102,6 +117,9 @@ export function App() {
   function select(name: string | null) {
     setActive(name)
     setSelectedItemId(null)
+    if (name === null) {
+      setDashboardSelection(count => count + 1)
+    }
   }
 
   function sync() {
@@ -153,8 +171,8 @@ export function App() {
         />
         <main className='relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-border bg-background shadow-md shadow-black/25'>
           <div className='flex min-h-11 shrink-0 items-center gap-2 border-b border-border bg-card px-3'>
-            <Layers2 className='size-4 shrink-0 text-muted-foreground' />
-            <h1 className='min-w-0 flex-1 truncate text-sm font-semibold'>{active ?? 'All repositories'}</h1>
+            <ScopeIcon className='size-4 shrink-0 text-muted-foreground' />
+            <h1 className='min-w-0 flex-1 truncate text-sm font-semibold'>{active ?? 'Dashboard'}</h1>
             {scope.length > 0 && (
               <span
                 role='status'
@@ -254,16 +272,15 @@ export function App() {
               overview={(
                 <Overview
                   items={items}
+                  dashboardRepositories={dashboardRepositories}
+                  dashboardSelection={dashboardSelection}
                   selectedItemId={selected?.id ?? null}
                   currentLogin={workspace.githubIdentity.login}
                   currentLoginStatus={workspace.githubIdentity.status}
                   participantStatus={workspace.participantStatus(visible)}
                   initialSync={initialSync}
                   allRepositoriesExcluded={active === null && scope.length > 0 && visible.length === 0}
-                  alertsStatus={scopedAlertStatuses(visible, workspace.syncErrors).map((status, index) => ({
-                    ...status,
-                    availability: visible[index].alertsAvailability
-                  }))}
+                  alertsStatus={alertsStatus}
                   onSelect={setSelectedItemId}
                   onVisiblePullChecks={workspace.requestVisiblePullChecks}
                   loadingPullChecks={workspace.loadingPullChecks}

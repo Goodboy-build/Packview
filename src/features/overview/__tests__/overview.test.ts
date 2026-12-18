@@ -36,7 +36,7 @@ describe('overview empty state', () => {
 it('explains how to restore repositories to the combined view', () => {
   const markup = renderOverview({ allRepositoriesExcluded: true })
   expect(markup).toContain('No repositories included')
-  expect(markup).toContain('Include in All repositories')
+  expect(markup).toContain('Include in Dashboard')
   expect(markup).not.toContain('Search repository activity')
   expect(markup).not.toContain('Personal activity')
 })
@@ -111,6 +111,54 @@ describe('All activity dashboard', () => {
     expect(markup).toContain('Repository summary')
     expect(markup.indexOf('Repository summary')).toBeLessThan(markup.indexOf('Activity feed'))
     expect(markup).toContain('No activity in this view')
+  })
+
+  it('uses Repository health only in Dashboard scope and includes repositories without activity', () => {
+    const markup = renderOverview({
+      alertsStatus,
+      dashboardRepositories: [{
+        id: 1,
+        fullName: 'acme/quiet',
+        description: null,
+        private: false,
+        url: 'https://github.com/acme/quiet'
+      }]
+    })
+
+    expect(markup).toContain('Repository health')
+    expect(markup).toContain('acme/quiet')
+    expect(markup).toContain('Activity feed')
+    expect(markup).not.toContain('Repository summary')
+  })
+
+  it('keeps global Repository health hidden when every repository is excluded', () => {
+    const markup = renderOverview({
+      dashboardRepositories: [],
+      allRepositoriesExcluded: true
+    })
+
+    expect(markup).toContain('Include in Dashboard')
+    expect(markup).not.toContain('Repository health')
+  })
+
+  it('keeps the global table mounted with a selected detail', () => {
+    const markup = renderOverview({
+      alertsStatus,
+      dashboardRepositories: [{
+        id: 1,
+        fullName: 'acme/quiet',
+        description: null,
+        private: false,
+        url: 'https://github.com/acme/quiet'
+      }],
+      selectedItemId: 'acme/quiet:issue:1'
+    })
+
+    expect(markup).toContain('Repository health')
+    expect(renderOverview({
+      alertsStatus,
+      selectedItemId: 'acme/quiet:issue:1'
+    })).not.toContain('Repository summary')
   })
 
   it('gives the first-sync state priority over a dashboard without any rows', () => {

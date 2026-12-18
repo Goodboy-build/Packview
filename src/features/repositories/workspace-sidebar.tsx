@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookMarked, CircleMinus, Layers2, Lock, RefreshCw, TerminalSquare, Users } from 'lucide-react'
+import { BookMarked, CircleMinus, LayoutDashboard, Lock, RefreshCw, TerminalSquare, Users } from 'lucide-react'
 
 import type { Repository, RepositorySnapshot } from '@/lib/bindings'
 
@@ -92,22 +92,11 @@ export function WorkspaceSidebar({
           type='button'
           className={rowStyle}
           aria-current={active === null ? 'page' : undefined}
-          aria-label='All repositories'
+          aria-label='Dashboard'
           onClick={() => onSelect(null)}
         >
-          <Layers2 className='size-4 shrink-0 text-gold' />
-          <span
-            aria-hidden='true'
-            className='truncate min-[740px]:hidden'
-          >
-            All repos
-          </span>
-          <span
-            aria-hidden='true'
-            className='hidden truncate min-[740px]:inline'
-          >
-            All repositories
-          </span>
+          <LayoutDashboard className='size-4 shrink-0 text-gold' />
+          <span className='truncate'>Dashboard</span>
         </button>
         <h2 className='mt-5 mb-1 px-2 text-[10px] font-semibold tracking-widest text-muted-foreground uppercase'>Repositories</h2>
         {repositories.length === 0 && <p className='px-2 py-1 text-xs text-muted-foreground'>No repositories added</p>}
@@ -162,7 +151,7 @@ export function WorkspaceSidebar({
                     }
 
                     if (isExcluded) {
-                      metadata.push('excluded from All repositories')
+                      metadata.push('excluded from Dashboard')
                     }
 
                     if (alertCount > 0) {
