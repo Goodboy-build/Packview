@@ -1,0 +1,54 @@
+src/features/overview/overview.css
+  s_8a7f800409e859::t_39a5215016e525 108-110
+  s_8a7f800409e859::t_9a5962707a5ee9 92,104
+  s_8a7f800409e859::t_86a4f93638fab3 102-103,105-107,111
+src/features/overview/__tests__/feed-items.test.ts
+  s_8a7f800409e859::t_868d87a8a601eb 301-306,336,340
+  s_8a7f800409e859::t_0bcc982bc552c3 288-300,307-326,338
+  s_8a7f800409e859::t_23db65fdeaf66a 5,345
+  s_8a7f800409e859::t_1c13a9577066e2 284-287,327-335,337,339,341-344,346-349
+src/features/overview/personal-feed-filter.tsx
+  s_8a7f800409e859::t_ddf89ceb47b0d9 53
+  s_8a7f800409e859::t_b0b1834bbb71bc 15
+  s_8a7f800409e859::t_4fdc750d542110 71-94
+  s_8a7f800409e859::t_293d2c0963a6d1 6,22-23,133
+  s_8a7f800409e859::t_39a5215016e525 7-12,16-21,24-50,54-70,97-131
+  s_8a7f800409e859::t_297c229d91fbd2 1-5,13-14,51-52,95-96,132
+src/features/overview/feed-items.ts
+  s_8a7f800409e859::t_23db65fdeaf66a 116-130
+  s_8a7f800409e859::t_949bb40d44fbda 14,131-132
+src/features/overview/overview.tsx
+  s_8a7f800409e859::t_39a5215016e525 106,122,124,126
+  s_8a7f800409e859::t_08ddc59e5359b3 105,107
+  s_8a7f800409e859::t_a8ab74e9a9927e 25-26,81-84,88,98-102,104,120-121,123,125,127-132,145,157-171,205-213,248-291,310-312,377-379,482-489
+  s_8a7f800409e859::t_6fe151f6b40282 16,18,24,108-110,490
+src/features/overview/__tests__/overview.test.ts
+  s_8a7f800409e859::t_7bc68700b217e6 98
+  s_8a7f800409e859::t_c1441450fa24d9 41-50,56,61,99
+  s_8a7f800409e859::t_58c36daf2ab038 57-60,82-97
+  s_8a7f800409e859::t_64f1db63ff3540 52-55
+  s_8a7f800409e859::t_8825b735d27fac 5-6,8,62-81,100
+  s_8a7f800409e859::t_e99207a248f811 51
+DEVELOPMENT.md
+  s_8a7f800409e859::t_ebaa4527a015e7 52
+docs/usage.md
+  s_8a7f800409e859::t_3d41958f4b1a43 23-24
+src/packview-app.tsx
+  s_8a7f800409e859::t_7b796be3c6740c 258-260
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "68845f90f5d78eadfd03b03316ad7fd0c1f85964bfef48c5e14311a513071666",
+  "prompts": {},
+  "sessions": {
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
