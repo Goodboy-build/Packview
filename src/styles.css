@@ -73,14 +73,33 @@
     cursor: pointer;
   }
 
+  /* Keep the scrollbar gutter constant so content stays in place on hover. */
   ::-webkit-scrollbar {
     width: 9px;
     height: 9px;
   }
 
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
   ::-webkit-scrollbar-thumb {
+    min-width: 36px;
+    min-height: 36px;
     border: 2px solid transparent;
     border-radius: 9999px;
-    background: #355468 padding-box;
+    background: var(--scrollbar-thumb, transparent) padding-box;
+  }
+
+  :where(.overflow-auto, .overflow-x-auto, .overflow-y-auto, .pack-markdown pre, .pack-markdown-table, .repository-health-table-scroll, textarea) {
+    @apply motion-safe:transition-[--scrollbar-thumb];
+
+    /* A nested scroller reveals its thumb only when it is hovered directly. */
+    --scrollbar-thumb: transparent;
+
+    &:hover {
+      --scrollbar-thumb: var(--input);
+    }
   }
 }

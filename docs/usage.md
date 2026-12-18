@@ -32,6 +32,8 @@ Descriptions, comments, release notes, and advisories use GitHub-flavored Markdo
 
 Packview saves its last regular window size and position in `~/.packview/window-size.json`. If your display setup changes, Packview fits the window to a connected display when it reopens. On every Dashboard tab, details open in a drawer that dims and disables the background. Click outside the drawer, press **Esc**, or use **×** to close it and return to the same Dashboard state. Owner and repository views use a split pane on wide windows. Drag the divider to resize the drawer or pane. You can also focus the divider and press the left or right arrow key to resize, or **Home** and **End** to go to the minimum or maximum width. Double-click the divider to reset it. Packview remembers the width when reopened. On narrow windows, owner and repository details open over the activity list.
 
+Scrollbar thumbs fade in when you hover over a scrollable area and fade out when you leave, with instant transitions under Reduce Motion and no layout shift.
+
 ## Sync
 
 Packview restores your local workspace at launch, then checks GitHub in the background as each repository comes due. Adding a repository downloads its initial activity. Subsequent syncs fetch changes, including issue closures and pull request merges. Deleted issues, pull requests, or comments can remain in the cache.

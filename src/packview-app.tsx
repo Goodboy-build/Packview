@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { ExternalLink, Layers2, LayoutDashboard, RefreshCw, Trash2, X } from 'lucide-react'
 
 import type { Repository } from '@/lib/bindings'
 
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ItemDetail } from '@/features/detail/item-detail'
 import { Overview } from '@/features/overview/overview'
 import { useActivityItems } from '@/features/overview/use-activity-items'
@@ -199,39 +200,33 @@ export function App() {
             )}
             {repo && (
               <>
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  aria-label='Open repository on GitHub'
-                  title='Open repository on GitHub'
+                <RepositoryToolbarAction
+                  label='Open repository on GitHub'
                   onClick={() => openRepository(repo.url)}
                 >
-                  <ExternalLink />
-                </Button>
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  aria-label='Remove repository'
-                  title='Remove repository'
+                  <ExternalLink aria-hidden='true' />
+                </RepositoryToolbarAction>
+                <RepositoryToolbarAction
+                  label='Remove repository'
                   disabled={workspace.busy || viewSyncing}
                   onClick={() => setRemovalTarget(repo)}
                 >
-                  <Trash2 />
-                </Button>
+                  <Trash2 aria-hidden='true' />
+                </RepositoryToolbarAction>
               </>
             )}
             {scope.length > 0 && (
               <div className='flex shrink-0 items-center'>
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  aria-label={syncAction}
-                  title={syncAction}
+                <RepositoryToolbarAction
+                  label={syncAction}
                   disabled={!canSync}
                   onClick={sync}
                 >
-                  <RefreshCw className={cn(viewSyncing && 'motion-safe:animate-spin')} />
-                </Button>
+                  <RefreshCw
+                    aria-hidden='true'
+                    className={cn(viewSyncing && 'motion-safe:animate-spin')}
+                  />
+                </RepositoryToolbarAction>
               </div>
             )}
           </div>
@@ -387,5 +382,35 @@ export function App() {
       </Dialog.Root>
       <WorkspaceLoadingScreen exiting={workspaceVisible} />
     </div>
+  )
+}
+
+interface RepositoryToolbarActionProps {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+}
+
+function RepositoryToolbarAction({ label, disabled, onClick, children }: RepositoryToolbarActionProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={(
+          <Button
+            variant='ghost'
+            size='icon'
+            className='aria-disabled:opacity-50'
+            disabled={disabled}
+            focusableWhenDisabled
+          />
+        )}
+        aria-label={label}
+        onClick={onClick}
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side='bottom'>{label}</TooltipContent>
+    </Tooltip>
   )
 }
