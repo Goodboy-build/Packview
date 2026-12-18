@@ -165,7 +165,10 @@ export function ItemDetail({
               aria-label='Description'
               className='mt-4'
             >
-              <Markdown text={item.body} />
+              <Markdown
+                text={item.body}
+                fullName={item.repo}
+              />
             </section>
           )}
         </div>
@@ -199,6 +202,7 @@ export function ItemDetail({
                     <DiscussionEntry
                       key={entry.id}
                       entry={entry}
+                      fullName={item.repo}
                     />
                   ))}
                 </ol>}
@@ -263,9 +267,10 @@ function AuthorByline({ item }: AuthorBylineProps) {
 
 interface DiscussionEntryProps {
   entry: ReturnType<typeof discussionTimeline>[number]
+  fullName: string
 }
 
-const DiscussionEntry = memo(function DiscussionEntry({ entry }: DiscussionEntryProps) {
+const DiscussionEntry = memo(function DiscussionEntry({ entry, fullName }: DiscussionEntryProps) {
   const { author, authorAvatarUrl, createdAt, updatedAt, body, kind, path, line, url } = entry
   const edited = updatedAt && Date.parse(updatedAt) > Date.parse(createdAt) ? updatedAt : null
   const [linkError, setLinkError] = useState(false)
@@ -331,7 +336,10 @@ const DiscussionEntry = memo(function DiscussionEntry({ entry }: DiscussionEntry
         )}
         {body.trim() && (
           <div className='border-t border-border px-3 py-2.5'>
-            <Markdown text={body} />
+            <Markdown
+              text={body}
+              fullName={fullName}
+            />
           </div>
         )}
       </article>

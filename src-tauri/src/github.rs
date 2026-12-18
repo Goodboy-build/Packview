@@ -13,6 +13,12 @@ use crate::models::{Issue, IssueComment, PullRequest, Repository, RepositoryPage
 use cli::Cli;
 use response::{ApiComment, ApiIssue, ApiPullRequest, ApiRepository};
 
+pub(crate) fn download_attachment(id: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+    let mut cli = Cli::find()?;
+    cli.set_timeout(std::time::Duration::from_secs(30));
+    cli.attachment(id, max_bytes)
+}
+
 pub(crate) fn check_cli() -> Result<String, String> {
     Cli::find()?.version()
 }

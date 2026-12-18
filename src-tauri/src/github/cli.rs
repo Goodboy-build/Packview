@@ -92,6 +92,7 @@ impl<T> IncludedPage<T> {
 
 enum Input {
     None,
+    Attachment,
     Query(Vec<u8>),
     Comment(Vec<u8>),
 }
@@ -246,6 +247,43 @@ impl Cli {
         .map_err(RequestError::into_message)
     }
 
+    pub(super) fn attachment(&self, id: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+        let endpoint = format!("https://github.com/user-attachments/assets/{id}");
+        let (bytes, overflow) = self
+            .run(
+                &[
+                    "api",
+                    "--hostname",
+                    "github.com",
+                    "--method",
+                    "GET",
+                    "--allow-escape-sequences",
+                    "--",
+                    &endpoint,
+                ],
+                Input::Attachment,
+                |(_, overflow)| *overflow,
+                move |reader| {
+                    let mut bytes = Vec::new();
+                    reader
+                        .take(max_bytes as u64)
+                        .read_to_end(&mut bytes)
+                        .map_err(|_| "Could not read the GitHub attachment.".to_owned())?;
+                    let overflow = match reader.read_exact(&mut [0]) {
+                        Ok(()) => true,
+                        Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => false,
+                        Err(_) => return Err("Could not read the GitHub attachment.".to_owned()),
+                    };
+                    Ok((bytes, overflow))
+                },
+            )
+            .map_err(|_| "GitHub attachment unavailable.".to_owned())?;
+        if overflow {
+            return Err("The GitHub attachment exceeds the playback size limit.".to_owned());
+        }
+        Ok(bytes)
+    }
+
     fn api<T: Send + 'static>(
         &self,
         endpoint: &str,
@@ -276,8 +314,9 @@ impl Cli {
         read: impl FnOnce(&mut BufReader<ChildStdout>) -> Result<T, String> + Send + 'static,
     ) -> Result<T, RequestError> {
         let posting = matches!(&input, Input::Comment(_));
+        let attachment = matches!(&input, Input::Attachment);
         let body = match input {
-            Input::None => None,
+            Input::None | Input::Attachment => None,
             Input::Query(body) | Input::Comment(body) => Some(body),
         };
         let mut child = Command::new(&self.program)
@@ -305,8 +344,11 @@ impl Cli {
         let output = thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
             let result = read(&mut reader);
-            // Keep the child able to finish even if decoding stops early.
-            let _ = std::io::copy(&mut reader, &mut std::io::sink());
+            // JSON decoding can stop early. An attachment reader finishing early
+            // has reached the size limit and should close stdout immediately.
+            if !attachment {
+                let _ = std::io::copy(&mut reader, &mut std::io::sink());
+            }
             result
         });
         let diagnostic = thread::spawn(move || {
@@ -504,3 +546,30 @@ fn request_error(stderr: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(all(test, unix))]
+mod attachment_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn attachment_uses_only_the_fixed_web_route_and_preserves_binary_bytes() {
+        let directory = tempfile::tempdir().unwrap();
+        let program = directory.path().join("gh");
+        let id = "550e8400-e29b-41d4-a716-446655440000";
+        fs::write(
+            &program,
+            format!(
+                "#!/bin/sh\n[ \"$*\" = \"api --hostname github.com --method GET --allow-escape-sequences -- https://github.com/user-attachments/assets/{id}\" ] || exit 1\nprintf '\\000\\033\\377'"
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
+        let cli = Cli {
+            program,
+            timeout: Duration::from_secs(2),
+        };
+        assert_eq!(cli.attachment(id, 3).unwrap(), [0, 27, 255]);
+        assert!(cli.attachment(id, 2).unwrap_err().contains("size limit"));
+    }
+}

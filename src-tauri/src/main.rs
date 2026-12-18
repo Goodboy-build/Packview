@@ -3,6 +3,7 @@
     windows_subsystem = "windows"
 )]
 
+mod attachments;
 mod avatars;
 #[cfg(test)]
 mod bindings;
@@ -20,12 +21,16 @@ fn main() {
             let directory = app.path().home_dir()?.join(".packview");
             settings::window_size::restore(app.handle(), &directory);
             app.manage(avatars::AvatarCache(directory.join("avatars")));
+            app.manage(attachments::AttachmentCache::new(
+                directory.join("attachments"),
+            ));
             app.manage(settings::SettingsStore::new(directory));
             app.manage(std::sync::Arc::new(commands::SyncService::default()));
             app.set_theme(Some(tauri::Theme::Dark));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            attachments::load_attachment,
             avatars::load_avatar,
             commands::load_workspace,
             commands::update_preferences,

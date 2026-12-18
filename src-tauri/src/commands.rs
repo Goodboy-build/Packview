@@ -1,4 +1,5 @@
 use crate::{
+    attachments::AttachmentCache,
     github::{
         self,
         batch::{Activity, ProbeOutcome, RepositoryProbe},
@@ -732,13 +733,22 @@ fn check_attempt_is_current(
 #[tauri::command]
 pub(crate) async fn remove_repository(
     store: State<'_, SettingsStore>,
+    attachments: State<'_, AttachmentCache>,
     full_name: String,
 ) -> Result<Option<String>, String> {
     let store = store.inner().clone();
+    let attachments = attachments.inner().clone();
     background(move || {
         let lock = store.repository_lock(&full_name)?;
         let _guard = lock.lock().map_err(|error| error.to_string())?;
-        store.remove_repository(&full_name)
+        let repository = store.repository(&full_name).ok();
+        let warning = store.remove_repository(&full_name)?;
+        let attachment_warning =
+            repository.and_then(|repository| attachments.remove_repository(repository.id).err());
+        Ok(match (warning, attachment_warning) {
+            (Some(warning), Some(attachments)) => Some(format!("{warning} {attachments}")),
+            (warning, attachments) => warning.or(attachments),
+        })
     })
     .await
 }
