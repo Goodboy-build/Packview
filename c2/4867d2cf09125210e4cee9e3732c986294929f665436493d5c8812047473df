@@ -1,0 +1,26 @@
+src/packview-app.tsx
+  s_8a7f800409e859::t_0d849cf0fec161 203-204,207-210,214-215,220-221,225-229,387-414
+  s_8a7f800409e859::t_81b76fee6df4b7 1,8,415-416
+docs/usage.md
+  s_8a7f800409e859::t_9babfc6ff616b1 35
+  s_8a7f800409e859::t_5ee89a63db0554 36
+src/styles.css
+  s_8a7f800409e859::t_0085bc5ad49f71 76
+  s_8a7f800409e859::t_becc38342d69f0 82-86,88-89,92-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c24867d2cf09125210e4cee9e3732c986294929f665436493d5c8812047473df",
+  "prompts": {},
+  "sessions": {
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
