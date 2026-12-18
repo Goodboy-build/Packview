@@ -1,0 +1,42 @@
+website/styles.css
+  s_8a7f800409e859::t_913a6f1eb5281f 81-83,85-88,93-95,124,128,247
+  s_8a7f800409e859::t_544cf7b85cf94e 127,135-138,143-144
+  s_8a7f800409e859::t_35b1b6c1aa2f22 84,125-126
+  s_8a7f800409e859::t_8c1bffbcd78aa5 129,145
+  s_8a7f800409e859::t_0189fa4fbcffba 80,89-92,96-99,249
+  s_8a7f800409e859::t_f6a2078d55505a 134,139-142
+  s_8a7f800409e859::t_3c4d11477218db 146
+  s_8a7f800409e859::t_d5460f9d87b76d 250
+  s_8a7f800409e859::t_ac1d0794edf8ec 255,266
+website/main.js
+  s_8a7f800409e859::t_12f525f5aeb813 3-4,42-64,67-75,83,95-105,107-109,111-122,125
+  s_8a7f800409e859::t_c2ddb48281c3bf 65,106
+  s_8a7f800409e859::t_9a74fa8ee64674 76-82,84-94,110,124,127-132
+  s_8a7f800409e859::t_8ff33d9fbddc0b 1-2,66,123,126,133
+website/README.md
+  s_8a7f800409e859::t_8952d2b8e7a5cf 15
+website/index.html
+  s_8a7f800409e859::t_12f525f5aeb813 75
+website/tail.css
+  s_8a7f800409e859::t_12f525f5aeb813 1-32
+  s_8a7f800409e859::t_faa9bf61b75d54 33-34
+website/tail-art.js
+  s_8a7f800409e859::t_9a74fa8ee64674 117,164-166
+  s_8a7f800409e859::t_12f525f5aeb813 1-116,118-163,167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fa8d1868183a471d2c6dbf6d61ca4904c0bb872fd956e01a221ef2f1927097ff",
+  "prompts": {},
+  "sessions": {
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
