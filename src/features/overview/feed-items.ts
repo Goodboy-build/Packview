@@ -105,8 +105,11 @@ export function collectFeedItems(snapshots: readonly RepositorySnapshot[]): Feed
         tag: alert.packageName
       }))
     ]
-  }).sort((left, right) => (Date.parse(right.updatedAt) || 0) - (Date.parse(left.updatedAt) || 0)
-    || left.id.localeCompare(right.id))
+  }).map(item => ({
+    item,
+    timestamp: Date.parse(item.updatedAt) || 0
+  })).sort((left, right) => right.timestamp - left.timestamp || left.item.id.localeCompare(right.item.id))
+    .map(({ item }) => item)
 }
 
 export type FeedState = 'all' | 'open' | 'closed'

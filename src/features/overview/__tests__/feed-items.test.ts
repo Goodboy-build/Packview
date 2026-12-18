@@ -115,6 +115,41 @@ describe('activity feed', () => {
     expect(items.at(-1)?.kind).toBe('release')
   })
 
+  it('sorts by absolute update time with stable ID ties and a fallback for invalid dates', () => {
+    const issues = [
+      {
+        ...common,
+        number: 39,
+        updatedAt: '2026-12-10T11:00:00+01:00'
+      },
+      {
+        ...common,
+        number: 33,
+        updatedAt: 'invalid'
+      },
+      {
+        ...common,
+        number: 35,
+        updatedAt: '2026-12-10T09:30:00Z'
+      },
+      {
+        ...common,
+        number: 36,
+        updatedAt: '2026-12-10T10:00:00Z'
+      }
+    ]
+
+    const items = collectFeedItems([{
+      ...snapshot,
+      issues,
+      pullRequests: [],
+      releases: [],
+      alerts: []
+    }])
+
+    expect(items.map(item => item.number)).toEqual([36, 39, 35, 33])
+  })
+
   it('matches metadata and cached discussion in a single search', () => {
     const items = collectFeedItems([snapshot])
     expect(searchFeed(items, 'Store SAFARI #12 bug', 'all', 'all').map(item => item.kind)).toEqual(['issue'])
