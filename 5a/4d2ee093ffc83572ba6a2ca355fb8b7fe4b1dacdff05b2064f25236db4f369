@@ -1,0 +1,41 @@
+src/features/detail/copy-item-number.tsx
+  s_8a7f800409e859::t_7cabc7b042c693 30-45,59
+  s_8a7f800409e859::t_e8369a70df701d 3-18,28,47-52,71-88
+  s_8a7f800409e859::t_bf626fdd586192 19-27,53
+  s_8a7f800409e859::t_801ab96516c7da 1-2,29,46,54-58,60-70,89-91
+src/features/detail/__tests__/item-detail.test.ts
+  s_8a7f800409e859::t_bf626fdd586192 49,51,97-122
+  s_8a7f800409e859::t_8a159cae66a23f 123
+package.json
+  s_8a7f800409e859::t_0328cd31e57441 23
+docs/usage.md
+  s_8a7f800409e859::t_75f3ea7309c800 25
+pnpm-lock.yaml
+  s_8a7f800409e859::t_e11c9c7a0e1b07 178-180,977-979,2631-2634
+src-tauri/Cargo.lock
+  s_8a7f800409e859::t_3c72d0cd2637b5 50-70,220-225,357-365,474-479,682,689-694,778-783,822-827,853-858,876-881,1094-1103,1268-1278,1285-1293,1300,1577-1590,2010-2019,2079-2087,2145,2334-2343,2353,2417-2427,2501,2573-2593,2807,3434-3464,3635-3648,3855-3865,4110-4179,4290-4295,4577-4594,4665-4681,4705-4724,4790-4804
+src-tauri/Cargo.toml
+  s_8a7f800409e859::t_efad9a634a3177 16
+src-tauri/capabilities/main.json
+  s_8a7f800409e859::t_3e5f035809c9b3 4,6-10
+src-tauri/src/main.rs
+  s_8a7f800409e859::t_6eade0c54b5a04 18
+src/features/detail/item-detail.tsx
+  s_8a7f800409e859::t_316448d0bffe0a 13,75-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a4d2ee093ffc83572ba6a2ca355fb8b7fe4b1dacdff05b2064f25236db4f369",
+  "prompts": {},
+  "sessions": {
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
