@@ -1,0 +1,92 @@
+src/packview-app.tsx
+  s_8a7f800409e859::t_9b9360eaa97962 120
+  s_8a7f800409e859::t_f420466ea211fd 43-46,49
+  s_8a7f800409e859::t_bc3b1265265eb7 3,28,47-48,50-55,74,121-122,174-175,275-276,283
+src/features/overview/overview.tsx
+  s_8a7f800409e859::t_e26ce0e7ba1969 1,13,91-92,105,107,109-116,157,161-164,225-230,264,364-372
+  s_8a7f800409e859::t_64de181b990150 28,36,87,93,106,108
+  s_8a7f800409e859::t_03804eec7f8531 10-11,27
+  s_8a7f800409e859::t_8c01cf28ad2c9a 373-377,431
+src/features/overview/__tests__/overview.test.ts
+  s_8a7f800409e859::t_58c36daf2ab038 39
+  s_8a7f800409e859::t_df636fae069e5d 116-141
+  s_8a7f800409e859::t_64f1db63ff3540 142-162
+  s_8a7f800409e859::t_e024ddce18dd26 163
+src/features/dashboard/__tests__/repository-health.test.ts
+  s_8a7f800409e859::t_e4a7f26e196a37 78,81,98,111-134
+  s_8a7f800409e859::t_5c5b823d8db209 6-61,110
+  s_8a7f800409e859::t_0ed13da2d79b77 1-5,62-77,79-80,82-97,99-109,135-147
+src/features/repositories/repository-actions.tsx
+  s_8a7f800409e859::t_0bcc982bc552c3 58
+src/features/dashboard/repository-health.ts
+  s_8a7f800409e859::t_2f1b962433f995 17,19,23,25-31,84,90-96,103,106,114-115,118-123,125,134
+  s_8a7f800409e859::t_f6c04e32121c34 1-16,18,20-22,24,32-83,85-89,97-102,104-105,107-113,116-117,135
+  s_8a7f800409e859::t_5c5b823d8db209 124,126-133
+docs/usage.md
+  s_8a7f800409e859::t_6bcef99fafc1d1 19
+  s_8a7f800409e859::t_affb544ffba09c 21
+  s_8a7f800409e859::t_c37a78ec4d26df 13,17
+  s_8a7f800409e859::t_82eb7da6f9f4b6 20
+src/features/dashboard/recent-activity.tsx
+  s_8a7f800409e859::t_3be69438ea1c6a 11-111,123,134-151
+  s_8a7f800409e859::t_1ae5192daa2627 113
+  s_8a7f800409e859::t_c313fee81589b4 1-10,112,114-122,124-133,152-172
+src/features/dashboard/__tests__/repository-health-dashboard.test.ts
+  s_8a7f800409e859::t_af038057723865 70-72
+  s_8a7f800409e859::t_f0181eb842fb01 1-69,73-120
+DEVELOPMENT.md
+  s_8a7f800409e859::t_aaad8722fa8ae0 44
+  s_8a7f800409e859::t_d163d08c67e9aa 48
+src/components/ui/dropdown-menu.tsx
+  s_8a7f800409e859::t_e0855d478e9be2 38-39
+  s_8a7f800409e859::t_cd11959573485c 10-37,61
+  s_8a7f800409e859::t_562c9b06dfef67 1-9,40-60,62-63
+src/features/repositories/__tests__/workspace-sidebar.test.ts
+  s_8a7f800409e859::t_0bcc982bc552c3 52,55,69-74,79
+src/features/repositories/workspace-sidebar.tsx
+  s_8a7f800409e859::t_0bcc982bc552c3 2,95,98-99,154
+src/features/dashboard/repository-health-dashboard.tsx
+  s_8a7f800409e859::t_679c5a5323e710 3-16,18-23,27-30,36,85-109,124-142,148-149,151-153,155,172-177,179,186,193-194,221-225,235-252,262,271,275-291,293-297,299-303,313-333,348,358-369,404-464,466-468,481-484
+  s_8a7f800409e859::t_23db65fdeaf66a 370-371,373
+  s_8a7f800409e859::t_d37bb487df86b1 187-190,195,198-220,226-234,253-261
+  s_8a7f800409e859::t_882b6d51c5b100 298
+  s_8a7f800409e859::t_d4fd5b5998d938 110-117,121-123,465
+  s_8a7f800409e859::t_47bd548d197315 159-169,394-403
+  s_8a7f800409e859::t_6e0309011a14b5 24-25,178,469-480
+  s_8a7f800409e859::t_144b9ae9fc563d 2,17,35,38-84,118-120,150,154,156,181-185,192,197,263-270,272-274,292,304-312,334,343-347,353,372,374-393
+  s_8a7f800409e859::t_12f525f5aeb813 147
+  s_8a7f800409e859::t_cf3decfc065156 335-338,350-352
+  s_8a7f800409e859::t_5323eea5838ce1 1,26,31-34,37,143-146,157-158,170-171,180,191,196,339-342,349,354-357
+src/features/dashboard/dashboard-summary.ts
+  s_8a7f800409e859::t_f6c04e32121c34 10,15-34,56,70,73
+src/features/dashboard/recent-activity.css
+  s_8a7f800409e859::t_79cb506d1033ef 1-129
+src/features/dashboard/repository-health-dashboard.css
+  s_8a7f800409e859::t_ef941574329e65 134,166,171-175
+  s_8a7f800409e859::t_b40424a76ecd9a 291-292,308-316
+  s_8a7f800409e859::t_af038057723865 84
+  s_8a7f800409e859::t_d37bb487df86b1 1-83,85-133,135-165,167-170,176-193,199-200,203-214,219-290,293-307,317-318,321-322
+  s_8a7f800409e859::t_eed9b89025d123 194,217
+  s_8a7f800409e859::t_4c7163a10f5f92 196,201,215,323-419
+  s_8a7f800409e859::t_0dab65d129d423 195,197-198,202,216,218,319-320
+src/features/dashboard/__tests__/recent-activity.test.ts
+  s_8a7f800409e859::t_f086944054d001 1-82
+src/features/overview/use-visible-pull-rows.ts
+  s_8a7f800409e859::t_ce3d80e4a59312 1,6-7,15-33,41-45,55,59-73,78-80,87-90,92-99,102-103,107-110,114-123,126-149,153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "78e4b84b8c6b14306d024fa17e306cc9776f6c275a35ef298f9f9985412e27ec",
+  "prompts": {},
+  "sessions": {
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
