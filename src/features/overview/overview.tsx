@@ -1,0 +1,445 @@
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@base-ui/react/button'
+import { Input } from '@base-ui/react/input'
+import {
+  ChevronLeft, ChevronRight, CircleDot, GitPullRequest, Inbox, Layers3, LoaderCircle, Search, ShieldAlert, Tag, X
+} from 'lucide-react'
+
+import './overview.css'
+
+import { Dashboard } from '@/features/dashboard/dashboard'
+import { LabelBadge } from '@/features/detail/label-badge'
+import { samePullCheckVersion, type VisiblePullCheck } from '@/features/repositories/visible-pull-checks'
+
+import { dashboardAlertStatus, type ScopedAlertStatus } from './dashboard-alert-status'
+import { formatFeedDate } from './feed-format'
+import { countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, kindNames, searchFeed } from './feed-items'
+import { FeedStatus } from './feed-status'
+import { PullRequestChecks } from './pull-request-checks'
+import { useVisiblePullRows } from './use-visible-pull-rows'
+
+interface OverviewProps {
+  items: readonly FeedItem[]
+  alertsStatus?: readonly ScopedAlertStatus[]
+  allRepositoriesExcluded?: boolean
+  initialSync?: 'queued' | 'syncing' | null
+  selectedItemId: string | null
+  onSelect: (id: string) => void
+  onVisiblePullChecks?: (targets: VisiblePullCheck[]) => void
+  loadingPullChecks?: ReadonlyMap<string, VisiblePullCheck>
+}
+
+const categories = [
+  {
+    id: 'all',
+    label: 'All',
+    Icon: Layers3
+  },
+  {
+    id: 'issue',
+    label: 'Issues',
+    Icon: CircleDot
+  },
+  {
+    id: 'pull',
+    label: 'Pull requests',
+    Icon: GitPullRequest
+  },
+  {
+    id: 'release',
+    label: 'Releases',
+    Icon: Tag
+  },
+  {
+    id: 'alert',
+    label: 'Dependabot',
+    Icon: ShieldAlert
+  }
+] as const
+
+const states = [
+  {
+    id: 'all',
+    label: 'Any state'
+  },
+  {
+    id: 'open',
+    label: 'Open'
+  },
+  {
+    id: 'closed',
+    label: 'Closed & merged'
+  }
+] as const
+
+const pageSize = 100
+
+export function Overview({ items, alertsStatus, allRepositoriesExcluded, initialSync, selectedItemId, onSelect, onVisiblePullChecks, loadingPullChecks }: OverviewProps) {
+  const pendingInitialSync = items.length === 0 ? initialSync : null
+  const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
+  const [kind, setKind] = useState<FeedKind | 'all'>('all')
+  const [state, setState] = useState<FeedState>('all')
+  const [page, setPage] = useState(0)
+  const search = useRef<HTMLInputElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
+  const categoriesRef = useRef<HTMLDivElement>(null)
+  const focusCategory = useRef<FeedKind | null>(null)
+  const previousSelection = useRef<string | null>(null)
+  const hasStateFilter = kind === 'issue' || kind === 'pull'
+  const filtered = useMemo(
+    () => searchFeed(items, deferredQuery, kind, hasStateFilter ? state : 'all'),
+    [items, deferredQuery, kind, hasStateFilter, state]
+  )
+
+  const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
+  const currentPage = Math.min(page, lastPage)
+  const start = currentPage * pageSize
+  const visible = useMemo(() => filtered.slice(start, start + pageSize), [filtered, start])
+  useVisiblePullRows(scroll, visible, selectedItemId, !allRepositoriesExcluded, onVisiblePullChecks)
+  const alertStatus = dashboardAlertStatus(alertsStatus)
+  const alertsDisabled = kind === 'alert' && alertStatus === 'disabled'
+  const noActivityMessage = query.trim() ? 'No matching activity' : 'No activity in this view'
+  const hasInaccessibleAlerts = alertsStatus?.some(status => status.availability === 'inaccessible') ?? false
+  const alertAccessNote = alertStatus === 'unavailable'
+    ? 'GitHub does not provide access to Dependabot alerts for this view.'
+    : 'GitHub does not provide access to Dependabot alerts for some repositories.'
+
+  const hasDashboardData = items.length > 0 || alertsStatus?.some(status => status.lastSyncedAt
+    || status.availability === 'disabled' || status.availability === 'inaccessible')
+
+  const showDashboard = kind === 'all' && currentPage === 0 && !query.trim()
+    && !deferredQuery.trim() && !selectedItemId && !pendingInitialSync && hasDashboardData
+
+  let resultsTitle = `${filtered.length.toLocaleString()} ${filtered.length === 1 ? 'result' : 'results'}`
+  if (showDashboard) {
+    resultsTitle = 'Activity feed'
+  } else if (kind === 'alert' && hasInaccessibleAlerts && alertStatus === 'unavailable') {
+    resultsTitle = 'Alerts unavailable'
+  } else if (alertsDisabled) {
+    resultsTitle = 'Dependabot alerts disabled'
+  } else if (kind === 'alert' && hasInaccessibleAlerts && filtered.length === 0) {
+    resultsTitle = 'Partial alert coverage'
+  } else if (pendingInitialSync) {
+    resultsTitle = pendingInitialSync === 'queued' ? 'Waiting for first sync' : 'First sync in progress'
+  }
+
+  const counts = useMemo(() => countFeedItems(items, kind, state), [items, kind, state])
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        search.current?.focus()
+        search.current?.select()
+      }
+    }
+
+    window.addEventListener('keydown', focusSearch)
+    return () => window.removeEventListener('keydown', focusSearch)
+  }, [])
+
+  useEffect(() => {
+    const previous = previousSelection.current
+    previousSelection.current = selectedItemId
+    if (previous && !selectedItemId && document.activeElement === document.body) {
+      const row = scroll.current?.querySelector<HTMLButtonElement>(`[data-item-id="${CSS.escape(previous)}"]`)
+      const target = row ?? search.current
+      target?.focus()
+    }
+  }, [selectedItemId])
+
+  useEffect(() => {
+    if (focusCategory.current === kind) {
+      focusCategory.current = null
+      categoriesRef.current?.querySelector<HTMLButtonElement>(`[data-feed-kind="${kind}"]`)?.focus()
+    }
+  }, [kind])
+
+  function navigateFromDashboard(nextKind: FeedKind, nextState = defaultFeedState(nextKind)) {
+    focusCategory.current = nextKind
+    setKind(nextKind)
+    setState(nextState)
+    changePage(0)
+  }
+
+  function changePage(next: number) {
+    setPage(next)
+    scroll.current?.scrollTo(0, 0)
+  }
+
+  if (allRepositoriesExcluded) {
+    return (
+      <section
+        className='grid min-h-0 min-w-0 flex-1 content-center justify-items-center gap-2 overflow-auto px-4 text-center'
+        aria-label='Repository activity'
+      >
+        <Layers3
+          className='mb-1 size-6 text-muted-foreground'
+          aria-hidden='true'
+        />
+        <p className='text-sm font-medium'>No repositories included</p>
+        <p className='max-w-sm text-xs text-muted-foreground'>
+          Open a repository’s menu in the sidebar and choose “Include in All repositories”.
+        </p>
+      </section>
+    )
+  }
+
+  return (
+    <section
+      className='pack-feed flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+      aria-label='Repository activity'
+    >
+      <div className='pack-feed-tools flex flex-col gap-2.5 border-b border-border p-3'>
+        <div className='relative flex items-center'>
+          <Search
+            aria-hidden='true'
+            className='pointer-events-none absolute left-2.5 size-4 text-muted-foreground'
+          />
+          <Input
+            ref={search}
+            className='pack-feed-search h-8 w-full rounded-md border border-border pl-8 pr-10 text-[13px]'
+            aria-label='Search repository activity'
+            placeholder='Search repository activity…'
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              changePage(0)
+            }}
+          />
+          {query
+            ? (
+              <Button
+                className='pack-feed-control absolute right-1.5 grid size-6 place-items-center rounded'
+                aria-label='Clear search'
+                onClick={() => {
+                  setQuery('')
+                  changePage(0)
+                  search.current?.focus()
+                }}
+              >
+                <X className='size-3.5' />
+              </Button>
+            )
+            : <kbd className='pointer-events-none absolute right-2 text-[10px] text-muted-foreground'>⌘F</kbd>}
+        </div>
+        <div
+          role='group'
+          aria-label='Activity type'
+          ref={categoriesRef}
+          className='flex flex-wrap gap-1'
+        >
+          {categories.map(({ id, label, Icon }) => {
+            const showCount = id !== 'alert' || (alertStatus !== 'disabled' && (!hasInaccessibleAlerts || counts.alert > 0))
+            return (
+              <Button
+                className='pack-feed-control pack-feed-tab inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium'
+                key={id}
+                data-feed-kind={id}
+                aria-pressed={kind === id}
+                aria-label={showCount ? `${label} (${counts[id]})` : label}
+                onClick={() => {
+                  if (kind !== id) {
+                    setKind(id)
+                    setState(defaultFeedState(id))
+                  }
+
+                  changePage(0)
+                }}
+              >
+                <Icon
+                  className='size-3.5'
+                  aria-hidden='true'
+                />
+                <span className={id === 'pull' ? 'pack-feed-full-label' : undefined}>{label}</span>
+                {id === 'pull' && <span
+                  aria-hidden='true'
+                  className='pack-feed-short-label'
+                >PRs</span>}
+                {showCount && <span className='pack-feed-count tabular-nums'>{counts[id]}</span>}
+              </Button>
+            )
+          })}
+        </div>
+      </div>
+      <div
+        className='min-h-0 flex-1 overflow-y-auto overscroll-contain'
+        ref={scroll}
+        aria-busy={deferredQuery !== query}
+      >
+        {showDashboard && (
+          <Dashboard
+            items={items}
+            alertStatus={alertStatus}
+            onNavigate={navigateFromDashboard}
+          />
+        )}
+        <div className='pack-feed-tools sticky top-0 z-[1] flex min-h-8 flex-wrap items-center justify-between gap-x-3 border-b border-border px-3 text-[11px] text-muted-foreground'>
+          <span
+            role='status'
+            className='font-medium tabular-nums'
+          >
+            {resultsTitle}
+          </span>
+          {hasStateFilter && (
+            <div
+              role='group'
+              aria-label='Item state'
+              className='flex gap-0.5'
+            >
+              {states.map(({ id, label }) => (
+                <Button
+                  key={id}
+                  className='pack-feed-control rounded px-2 py-0.5'
+                  aria-pressed={state === id}
+                  onClick={() => {
+                    setState(id)
+                    changePage(0)
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+        {kind === 'alert' && hasInaccessibleAlerts && (
+          <p className='border-b border-border px-3 py-2 text-xs text-muted-foreground'>
+            {alertAccessNote}
+          </p>
+        )}
+        {visible.length
+          ? (
+            <ul aria-label='Activity results'>
+              {visible.map((item, index) => (
+                <li key={item.id}>
+                  <Button
+                    className='pack-feed-row flex min-h-[3.55rem] w-full items-center gap-3 border-b border-border px-3 py-2 text-left'
+                    data-item-id={item.id}
+                    data-pull-row={item.kind === 'pull' ? '' : undefined}
+                    aria-current={selectedItemId === item.id ? 'true' : undefined}
+                    onClick={() => onSelect(item.id)}
+                    onKeyDown={(event) => {
+                      let next: number
+                      switch (event.key) {
+                        case 'ArrowDown': next = index + 1; break
+                        case 'ArrowUp': next = index - 1; break
+                        case 'Home': next = 0; break
+                        case 'End': next = visible.length - 1; break
+                        default: return
+                      }
+
+                      event.preventDefault()
+                      scroll.current?.querySelectorAll<HTMLButtonElement>('.pack-feed-row')[next]?.focus()
+                    }}
+                  >
+                    <FeedStatus item={item} />
+                    <span className='grid min-w-0 flex-1 gap-0.5'>
+                      <span className='truncate text-[13px] font-medium'>{item.title}</span>
+                      <span className='flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground'>
+                        <span className='min-w-0 truncate'>{item.repo}</span>
+                        {item.number !== null && <span className='shrink-0 font-mono'>#{item.number}</span>}
+                        <span aria-hidden='true'>·</span>
+                        <span className={item.kind === 'pull' ? 'shrink-0' : 'truncate'}>{item.tag || kindNames[item.kind]}</span>
+                        {item.kind === 'pull' && (
+                          <PullRequestChecks
+                            checks={item.checks}
+                            loading={samePullCheckVersion(item, loadingPullChecks?.get(item.id))}
+                          />
+                        )}
+                      </span>
+                    </span>
+                    {item.labels.length > 0 && (
+                      <span className='pack-feed-labels min-w-0 max-w-[33%] shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap'>
+                        {item.labels.slice(0, 2).map(label => (
+                          <LabelBadge
+                            key={label.name}
+                            label={label}
+                            truncate
+                          />
+                        ))}
+                      </span>
+                    )}
+                    {item.kind === 'alert' && item.severity && (
+                      <span
+                        className='pack-feed-severity shrink-0 rounded px-1.5 py-0.5 text-[10px] capitalize'
+                        data-severity={item.severity}
+                        aria-hidden='true'
+                      >{item.severity}</span>
+                    )}
+                    <time
+                      className='pack-feed-date shrink-0 text-[11px] tabular-nums text-muted-foreground'
+                      dateTime={item.updatedAt}
+                      title={formatFeedDate(item.updatedAt, true)}
+                    >
+                      {formatFeedDate(item.updatedAt)}
+                    </time>
+                    <ChevronRight
+                      className='size-3.5 shrink-0 text-muted-foreground'
+                      aria-hidden='true'
+                    />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )
+          : (kind !== 'alert' || alertStatus !== 'unavailable' || !hasInaccessibleAlerts) && (
+            <div
+              className='grid min-h-40 content-center justify-items-center gap-2 px-4 text-center data-[fill=true]:h-[calc(100%-2rem)]'
+              data-fill={!showDashboard}
+            >
+              {pendingInitialSync
+                ? (
+                  <>
+                    <LoaderCircle
+                      className='mb-1 size-6 text-(--live) motion-safe:animate-spin'
+                      aria-hidden='true'
+                    />
+                    <p className='text-sm font-medium'>
+                      {pendingInitialSync === 'queued' ? 'First sync queued' : 'Syncing repository activity'}
+                    </p>
+                    <p className='text-xs text-muted-foreground'>Activity will appear here as it’s downloaded from GitHub.</p>
+                  </>
+                )
+                : (
+                  <>
+                    <Inbox
+                      className='mb-1 size-6 text-muted-foreground'
+                      aria-hidden='true'
+                    />
+                    <p className='text-sm font-medium'>
+                      {alertsDisabled ? 'Dependabot alerts are disabled in this view.' : noActivityMessage}
+                    </p>
+                    {!alertsDisabled && query.trim() && <p className='text-xs text-muted-foreground'>Try another search or change the filters.</p>}
+                  </>
+                )}
+            </div>
+          )}
+      </div>
+      {lastPage > 0 && (
+        <footer className='pack-feed-tools flex items-center justify-between border-t border-border px-3 py-1 text-[11px] text-muted-foreground'>
+          <span>{start + 1}–{start + visible.length} of {filtered.length.toLocaleString()}</span>
+          <div className='flex gap-1'>
+            <Button
+              className='pack-feed-control grid size-7 place-items-center rounded'
+              aria-label='Previous page'
+              disabled={currentPage === 0}
+              onClick={() => changePage(currentPage - 1)}
+            >
+              <ChevronLeft className='size-4' />
+            </Button>
+            <Button
+              className='pack-feed-control grid size-7 place-items-center rounded'
+              aria-label='Next page'
+              disabled={currentPage === lastPage}
+              onClick={() => changePage(currentPage + 1)}
+            >
+              <ChevronRight className='size-4' />
+            </Button>
+          </div>
+        </footer>
+      )}
+    </section>
+  )
+}

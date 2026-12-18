@@ -1,0 +1,282 @@
+use crate::models::{Alert, Issue, IssueComment, Label, PullRequest, Release, Repository};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+pub(super) struct ApiRepository {
+    id: u64,
+    full_name: String,
+    description: Option<String>,
+    html_url: String,
+    private: bool,
+}
+
+impl From<ApiRepository> for Repository {
+    fn from(repo: ApiRepository) -> Self {
+        Self {
+            id: repo.id,
+            full_name: repo.full_name,
+            description: repo.description,
+            url: repo.html_url,
+            private: repo.private,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct User {
+    login: String,
+    avatar_url: Option<String>,
+}
+
+fn author_fields(user: Option<User>) -> (Option<String>, Option<String>) {
+    user.map(|user| (Some(user.login), user.avatar_url))
+        .unwrap_or_default()
+}
+
+#[derive(Deserialize)]
+struct Conversation {
+    number: u64,
+    title: String,
+    body: Option<String>,
+    state: String,
+    html_url: String,
+    user: Option<User>,
+    labels: Vec<Label>,
+    created_at: String,
+    updated_at: String,
+    closed_at: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct ApiIssue {
+    #[serde(flatten)]
+    conversation: Conversation,
+    pub(super) pull_request: Option<PullRequestLink>,
+    draft: Option<bool>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct PullRequestLink {
+    // The issue response may omit this field. A JSON null means it is unmerged.
+    #[serde(default, deserialize_with = "present_merged_at")]
+    merged_at: Option<Option<String>>,
+}
+
+fn present_merged_at<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(deserializer).map(Some)
+}
+
+impl ApiIssue {
+    pub(super) fn into_pull_request(self) -> Result<PullRequest, u64> {
+        let number = self.conversation.number;
+        let draft = self.draft.ok_or(number)?;
+        let merged_at = self
+            .pull_request
+            .and_then(|link| link.merged_at)
+            .ok_or(number)?;
+        Ok(ApiPullRequest {
+            conversation: self.conversation,
+            merged_at,
+            draft,
+            head: None,
+        }
+        .into())
+    }
+}
+
+impl From<ApiIssue> for Issue {
+    fn from(issue: ApiIssue) -> Self {
+        let issue = issue.conversation;
+        let (author, author_avatar_url) = author_fields(issue.user);
+        Self {
+            number: issue.number,
+            title: issue.title,
+            body: issue.body,
+            state: issue.state,
+            url: issue.html_url,
+            author,
+            author_avatar_url,
+            labels: issue.labels,
+            created_at: issue.created_at,
+            updated_at: issue.updated_at,
+            closed_at: issue.closed_at,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct ApiPullRequest {
+    #[serde(flatten)]
+    conversation: Conversation,
+    merged_at: Option<String>,
+    draft: bool,
+    head: Option<PullRequestHead>,
+}
+
+#[derive(Deserialize)]
+struct PullRequestHead {
+    sha: String,
+}
+
+impl From<ApiPullRequest> for PullRequest {
+    fn from(pr: ApiPullRequest) -> Self {
+        let conversation = pr.conversation;
+        let (author, author_avatar_url) = author_fields(conversation.user);
+        Self {
+            number: conversation.number,
+            title: conversation.title,
+            body: conversation.body,
+            state: conversation.state,
+            url: conversation.html_url,
+            author,
+            author_avatar_url,
+            labels: conversation.labels,
+            created_at: conversation.created_at,
+            updated_at: conversation.updated_at,
+            closed_at: conversation.closed_at,
+            merged_at: pr.merged_at,
+            draft: pr.draft,
+            head_sha: pr.head.map(|head| head.sha),
+            checks: None,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct ApiRelease {
+    id: u64,
+    tag_name: String,
+    name: Option<String>,
+    body: Option<String>,
+    html_url: String,
+    author: Option<User>,
+    created_at: String,
+    published_at: Option<String>,
+    draft: bool,
+    prerelease: bool,
+}
+
+impl From<ApiRelease> for Release {
+    fn from(release: ApiRelease) -> Self {
+        let (author, author_avatar_url) = author_fields(release.author);
+        Self {
+            id: release.id,
+            tag_name: release.tag_name,
+            name: release.name,
+            body: release.body,
+            url: release.html_url,
+            author,
+            author_avatar_url,
+            created_at: release.created_at,
+            published_at: release.published_at,
+            draft: release.draft,
+            prerelease: release.prerelease,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Package {
+    name: String,
+    ecosystem: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Dependency {
+    package: Package,
+    manifest_path: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Advisory {
+    summary: String,
+    description: Option<String>,
+    ghsa_id: Option<String>,
+    cve_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Vulnerability {
+    severity: String,
+    vulnerable_version_range: Option<String>,
+    first_patched_version: Option<PatchedVersion>,
+}
+
+#[derive(Deserialize)]
+struct PatchedVersion {
+    identifier: String,
+}
+
+#[derive(Deserialize)]
+pub(super) struct ApiAlert {
+    number: u64,
+    state: String,
+    html_url: String,
+    created_at: String,
+    updated_at: String,
+    dependency: Dependency,
+    security_advisory: Advisory,
+    security_vulnerability: Vulnerability,
+}
+
+impl From<ApiAlert> for Alert {
+    fn from(alert: ApiAlert) -> Self {
+        Self {
+            number: alert.number,
+            title: alert.security_advisory.summary,
+            package_name: alert.dependency.package.name,
+            ecosystem: alert.dependency.package.ecosystem,
+            vulnerable_version_range: alert.security_vulnerability.vulnerable_version_range,
+            first_patched_version: alert
+                .security_vulnerability
+                .first_patched_version
+                .map(|version| version.identifier),
+            description: alert.security_advisory.description,
+            ghsa_id: alert.security_advisory.ghsa_id,
+            cve_id: alert.security_advisory.cve_id,
+            manifest_path: alert.dependency.manifest_path,
+            severity: alert.security_vulnerability.severity,
+            state: alert.state,
+            url: alert.html_url,
+            created_at: alert.created_at,
+            updated_at: alert.updated_at,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct ApiComment {
+    id: u64,
+    issue_url: String,
+    body: String,
+    html_url: String,
+    user: Option<User>,
+    created_at: String,
+    updated_at: String,
+}
+
+impl TryFrom<ApiComment> for IssueComment {
+    type Error = String;
+
+    fn try_from(comment: ApiComment) -> Result<Self, Self::Error> {
+        let issue_number = comment
+            .issue_url
+            .rsplit_once("/issues/")
+            .and_then(|(_, number)| number.parse().ok())
+            .filter(|number| *number > 0)
+            .ok_or("GitHub returned a comment without a valid issue number.")?;
+        let (author, author_avatar_url) = author_fields(comment.user);
+        Ok(Self {
+            id: comment.id,
+            issue_number,
+            body: comment.body,
+            url: comment.html_url,
+            author,
+            author_avatar_url,
+            created_at: comment.created_at,
+            updated_at: comment.updated_at,
+        })
+    }
+}

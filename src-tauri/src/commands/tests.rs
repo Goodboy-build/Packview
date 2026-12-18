@@ -1,0 +1,486 @@
+use super::*;
+
+#[test]
+fn opens_only_github_https_urls() {
+    assert!(github_web_url("https://github.com/acme/demo/issues/2#issuecomment-1").is_ok());
+    for candidate in [
+        "http://github.com/acme/demo",
+        "https://github.com.evil.example",
+        "https://evil.example/?next=https://github.com",
+        "https://person@github.com/",
+        "https://github.com:444/",
+        "file:///etc/hosts",
+    ] {
+        assert!(github_web_url(candidate).is_err(), "{candidate}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn workspace_lifecycle_with_fake_cli() {
+    use std::{env, fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
+
+    // Isolate PATH for the fixture in a child test process so parallel tests keep their own environment.
+    let Some(directory) = env::var_os("PACKVIEW_TEST_WORKSPACE") else {
+        let temporary = tempfile::tempdir().unwrap();
+        let executable = temporary.path().join("gh");
+        fs::write(&executable, include_str!("fake-gh.sh")).unwrap();
+        fs::set_permissions(executable, fs::Permissions::from_mode(0o700)).unwrap();
+        let output = Command::new(env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "commands::tests::workspace_lifecycle_with_fake_cli",
+            ])
+            .env("PACKVIEW_TEST_WORKSPACE", temporary.path())
+            .env("PATH", temporary.path())
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        return;
+    };
+
+    let directory = PathBuf::from(directory);
+    let request_count = |name| {
+        fs::read_to_string(directory.join(name))
+            .map(|requests| requests.lines().count())
+            .unwrap_or_default()
+    };
+    let store = SettingsStore::new(directory.join(".packview"));
+    let service = SyncService::default();
+    let sync_demo = || sync(&store, &service, "acme/demo");
+    store
+        .save_cli_version(Some(github::check_cli().unwrap()))
+        .unwrap();
+    let repo = github::get_repository("acme/demo").unwrap();
+    store.add_repository(repo.clone()).unwrap();
+    let first = sync_demo().unwrap().snapshot;
+    assert_eq!(first.issues[0].number, 3);
+    assert_eq!(first.pull_requests[0].number, 5);
+    assert_eq!(first.releases[0].id, 20);
+    assert!(first.alerts_status.last_synced_at.is_some());
+    assert_eq!(first.alerts[0].number, 1);
+    assert_eq!(first.alerts[0].ecosystem.as_deref(), Some("npm"));
+    assert_eq!(first.alerts[0].first_patched_version, None);
+    assert_eq!(first.alerts[0].cve_id, None);
+    assert_eq!(request_count("issue-baseline-requests"), 1);
+    assert_eq!(request_count("pull-baseline-requests"), 1);
+    assert_eq!(request_count("alert-bodies"), 1);
+
+    let second_repo = Repository {
+        full_name: "acme/other".into(),
+        id: 7,
+        ..Default::default()
+    };
+    store.add_repository(second_repo.clone()).unwrap();
+    let identities = request_count("identity-requests");
+    service.prepare(&[repo.clone(), second_repo.clone()]);
+    assert_eq!(request_count("preflight-requests"), 1);
+    let skipped = sync_demo().unwrap();
+    assert!(skipped.snapshot.issues.is_empty());
+    assert!(skipped.snapshot.pull_requests.is_empty());
+    assert_eq!(request_count("issue-delta-requests"), 0);
+    assert_eq!(request_count("identity-requests"), identities);
+    assert_eq!(request_count("preflight-requests"), 1);
+    assert!(matches!(
+        service.verification(&second_repo),
+        Some(ProbeOutcome::Verified { .. })
+    ));
+    store.remove_repository("acme/other").unwrap();
+
+    // A verified hint applies once. Subsequent requests fall back to REST verification.
+    sync_demo().unwrap();
+    assert_eq!(request_count("identity-requests"), identities + 1);
+    assert_eq!(request_count("issue-delta-requests"), 1);
+
+    // Every unchanged section keeps its same validator and avoids another body.
+    let before_304 = store.cache_for_sync("acme/demo").unwrap().sync;
+    let unchanged = sync_demo().unwrap();
+    assert!(unchanged.snapshot.issues.is_empty());
+    assert!(unchanged.snapshot.pull_requests.is_empty());
+    assert!(unchanged.snapshot.comments.is_empty());
+    assert!(unchanged.snapshot.releases.is_empty());
+    assert!(unchanged.snapshot.alerts.is_empty());
+    let after_304 = store.cache_for_sync("acme/demo").unwrap().sync;
+    assert_eq!(
+        after_304.issues.last_started_at,
+        before_304.issues.last_started_at
+    );
+    assert_eq!(after_304.issues.validators, before_304.issues.validators);
+    assert_eq!(
+        after_304.comments.last_started_at,
+        before_304.comments.last_started_at
+    );
+    assert_eq!(
+        after_304.comments.validators,
+        before_304.comments.validators
+    );
+    assert_eq!(after_304.release_pages, before_304.release_pages);
+    assert_eq!(after_304.alert_pages, before_304.alert_pages);
+    for (name, etag) in [
+        ("issue-delta-requests", "issues-v1"),
+        ("comment-requests", "comments-v1"),
+        ("release-requests", "releases-v1"),
+        ("alert-requests", "alerts-v1"),
+    ] {
+        let requests = fs::read_to_string(directory.join(name)).unwrap();
+        assert!(
+            requests
+                .lines()
+                .last()
+                .unwrap()
+                .contains(&format!(r#"If-None-Match: "{etag}""#)),
+            "{requests}"
+        );
+    }
+    assert_eq!(request_count("alert-bodies"), 1);
+
+    fs::write(directory.join("fail-preflight"), "").unwrap();
+    service.prepare(std::slice::from_ref(&repo));
+    let identities = request_count("identity-requests");
+    let issue_requests = request_count("issue-delta-requests");
+    sync_demo().unwrap();
+    assert_eq!(request_count("identity-requests"), identities + 1);
+    assert_eq!(request_count("issue-delta-requests"), issue_requests + 1);
+    fs::remove_file(directory.join("fail-preflight")).unwrap();
+
+    for marker in ["missing-activity", "changed-count", "recent-activity"] {
+        let marker = directory.join(marker);
+        fs::write(&marker, "").unwrap();
+        service.prepare(std::slice::from_ref(&repo));
+        let identities = request_count("identity-requests");
+        let issue_requests = request_count("issue-delta-requests");
+        sync_demo().unwrap();
+        assert_eq!(request_count("identity-requests"), identities);
+        assert_eq!(request_count("issue-delta-requests"), issue_requests + 1);
+        fs::remove_file(marker).unwrap();
+    }
+
+    service.prepare(std::slice::from_ref(&repo));
+    service
+        .hints
+        .lock()
+        .unwrap()
+        .get_mut("acme/demo")
+        .unwrap()
+        .0 = Instant::now();
+    let identities = request_count("identity-requests");
+    sync_demo().unwrap();
+    assert_eq!(request_count("identity-requests"), identities + 1);
+
+    let ci_requests = directory.join("ci-requests");
+    assert!(!ci_requests.exists());
+    assert!(refresh_checks(&store, "acme/demo", vec![404])
+        .unwrap()
+        .is_empty());
+    assert!(!ci_requests.exists());
+    let checks = refresh_checks(&store, "ACME/Demo", vec![5, 5, 404]).unwrap();
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0].number, 5);
+    assert!(matches!(checks[0].checks.status, CheckStatus::Ready));
+    assert_eq!(checks[0].checks.jobs[0].name, "unit");
+    assert_eq!(fs::read_to_string(&ci_requests).unwrap().lines().count(), 1);
+
+    let reopened_ci = SettingsStore::new(directory.join(".packview"));
+    let workspace_ci = reopened_ci.load_workspace().unwrap();
+    let cached_checks = workspace_ci.repositories[0].pull_requests[0]
+        .checks
+        .as_ref()
+        .unwrap();
+    assert!(matches!(cached_checks.status, CheckStatus::Ready));
+    assert_eq!(cached_checks.jobs[0].name, "unit");
+
+    let failure_marker = directory.join("fail-ci");
+    fs::write(&failure_marker, "").unwrap();
+    let unavailable = refresh_checks(&store, "acme/demo", vec![5]).unwrap();
+    assert!(matches!(
+        unavailable[0].checks.status,
+        CheckStatus::Unavailable
+    ));
+    assert_eq!(unavailable[0].checks.checked_at, cached_checks.checked_at);
+    assert_eq!(unavailable[0].checks.jobs[0].name, "unit");
+    fs::remove_file(failure_marker).unwrap();
+
+    let no_checks_marker = directory.join("no-checks");
+    fs::write(&no_checks_marker, "").unwrap();
+    let empty = refresh_checks(&store, "acme/demo", vec![5]).unwrap();
+    assert!(matches!(empty[0].checks.status, CheckStatus::NoChecks));
+    assert!(empty[0].checks.jobs.is_empty());
+    fs::remove_file(no_checks_marker).unwrap();
+    let retried = refresh_checks(&store, "acme/demo", vec![5]).unwrap();
+    assert!(matches!(retried[0].checks.status, CheckStatus::Ready));
+    assert_eq!(fs::read_to_string(&ci_requests).unwrap().lines().count(), 4);
+
+    assert!(post_comment(&store, "acme/demo", 4, "Unknown issue").is_err());
+    let comment = post_comment(&store, "ACME/Demo", 3, "Great catch").unwrap();
+    assert_eq!(comment.body, "Great catch");
+
+    let reopened = SettingsStore::new(directory.join(".packview"));
+    let workspace = reopened.load_workspace().unwrap();
+    assert_eq!(workspace.cli_version.as_deref(), Some("gh version 2.0.0"));
+    assert_eq!(workspace.repositories[0].comments[0].id, comment.id);
+    let reopened_sync = || sync(&reopened, &service, "acme/demo");
+    let unchanged = reopened_sync().unwrap();
+    assert!(unchanged.snapshot.issues.is_empty());
+    let saved = reopened.load_workspace().unwrap();
+    let saved = &saved.repositories[0];
+    assert_eq!(saved.issues[0].number, 3);
+    assert_eq!(saved.pull_requests[0].number, 5);
+    assert_eq!(
+        saved.pull_requests[0].checks.as_ref().unwrap().jobs[0].name,
+        "unit"
+    );
+    assert_eq!(request_count("ci-requests"), 4);
+    assert_eq!(saved.comments[0].id, comment.id);
+    assert_eq!(saved.releases[0].id, 20);
+    assert_eq!(saved.alerts[0].number, 1);
+
+    for (marker, expected) in [
+        ("disabled-alerts", AlertsAvailability::Disabled),
+        ("inaccessible-alerts", AlertsAvailability::Inaccessible),
+    ] {
+        let marker = directory.join(marker);
+        fs::write(&marker, "").unwrap();
+        let unavailable = reopened_sync().unwrap();
+        assert_eq!(unavailable.snapshot.alerts_availability, expected);
+        assert!(unavailable.snapshot.alerts_status.error.is_none());
+        assert_eq!(
+            unavailable.snapshot.alerts_status.last_synced_at,
+            unchanged.snapshot.alerts_status.last_synced_at
+        );
+        assert!(unavailable.snapshot.alerts.is_empty());
+        assert!(unavailable.removed_alert_numbers.is_empty());
+        assert_eq!(
+            reopened.load_workspace().unwrap().repositories[0].alerts[0].number,
+            1
+        );
+        assert!(reopened
+            .cache_for_sync("acme/demo")
+            .unwrap()
+            .sync
+            .alert_pages
+            .is_empty());
+        fs::remove_file(marker).unwrap();
+    }
+    let unchanged = reopened_sync().unwrap();
+    assert_eq!(
+        unchanged.snapshot.alerts_availability,
+        AlertsAvailability::Enabled
+    );
+    assert!(unchanged.snapshot.alerts.is_empty());
+
+    let saved = reopened.cache_for_sync("acme/demo").unwrap().sync;
+    fs::write(directory.join("fail-comments"), "").unwrap();
+    fs::write(directory.join("fail-alerts"), "").unwrap();
+    let refreshed = reopened_sync().unwrap().snapshot;
+    assert_eq!(
+        refreshed.alerts_status.last_synced_at,
+        unchanged.snapshot.alerts_status.last_synced_at
+    );
+    assert!(refreshed.alerts_status.error.is_some());
+    assert!(refreshed.alerts.is_empty());
+    assert!(refreshed.issues_status.error.is_none());
+    assert!(refreshed
+        .comments_status
+        .error
+        .unwrap()
+        .contains("authentication"));
+    let retained = reopened.load_workspace().unwrap();
+    assert_eq!(retained.repositories[0].comments[0].body, "Great catch");
+    assert_eq!(retained.repositories[0].alerts[0].number, 1);
+    let after_failure = reopened.cache_for_sync("acme/demo").unwrap().sync;
+    assert_eq!(
+        after_failure.comments.last_started_at,
+        saved.comments.last_started_at
+    );
+    assert_eq!(after_failure.comments.validators, saved.comments.validators);
+    assert_eq!(after_failure.alert_pages, saved.alert_pages);
+    fs::remove_file(directory.join("fail-comments")).unwrap();
+    fs::remove_file(directory.join("fail-alerts")).unwrap();
+
+    fs::write(directory.join("changed"), "").unwrap();
+    let changed = reopened_sync().unwrap();
+    assert_eq!(changed.snapshot.issues.len(), 1);
+    assert_eq!(changed.snapshot.issues[0].state, "closed");
+    assert_eq!(changed.snapshot.pull_requests[0].state, "closed");
+    assert!(changed.snapshot.pull_requests[0].merged_at.is_some());
+    assert_eq!(
+        changed.snapshot.pull_requests[0]
+            .checks
+            .as_ref()
+            .unwrap()
+            .jobs[0]
+            .name,
+        "unit"
+    );
+    assert_eq!(changed.snapshot.comments.len(), 1);
+    assert_eq!(changed.snapshot.comments[0].body, "Edited comment");
+    assert_eq!(changed.removed_release_ids, [20]);
+    assert_eq!(changed.removed_alert_numbers, [1]);
+    let workspace = reopened.load_workspace().unwrap();
+    assert!(workspace.repositories[0].releases.is_empty());
+    assert!(workspace.repositories[0].alerts.is_empty());
+    fs::remove_file(directory.join("changed")).unwrap();
+
+    fs::write(directory.join("deleted"), "").unwrap();
+    let incremental = reopened_sync().unwrap();
+    assert!(incremental.snapshot.issues.is_empty());
+    assert!(incremental.removed_issue_numbers.is_empty());
+    let retained = reopened.load_workspace().unwrap();
+    assert_eq!(retained.repositories[0].issues[0].state, "closed");
+    assert_eq!(request_count("issue-baseline-requests"), 1);
+    assert_eq!(request_count("pull-baseline-requests"), 1);
+    assert_eq!(request_count("ci-requests"), 4);
+
+    fs::write(directory.join("replaced"), "").unwrap();
+    service.prepare(std::slice::from_ref(&repo));
+    let identities = request_count("identity-requests");
+    let requests = request_count("issue-delta-requests");
+    let error = reopened_sync().unwrap_err();
+    assert!(error.contains("different repository"));
+    assert_eq!(request_count("identity-requests"), identities);
+    assert_eq!(request_count("issue-delta-requests"), requests);
+    assert!(reopened_sync()
+        .unwrap_err()
+        .contains("different repository"));
+    assert_eq!(request_count("identity-requests"), identities + 1);
+    let foreign = refresh_checks(&reopened, "acme/demo", vec![5]).unwrap();
+    assert!(matches!(foreign[0].checks.status, CheckStatus::Unavailable));
+    assert_eq!(foreign[0].checks.jobs[0].name, "unit");
+    fs::remove_file(directory.join("comment.json")).unwrap();
+    let error = post_comment(&reopened, "acme/demo", 3, "Great catch").unwrap_err();
+    assert!(error.contains("different repository"));
+    assert!(!directory.join("comment.json").exists());
+    assert_eq!(
+        reopened.load_workspace().unwrap().repositories[0]
+            .repository
+            .id,
+        1
+    );
+
+    reopened.remove_repository("acme/demo").unwrap();
+    assert!(reopened.load_workspace().unwrap().repositories.is_empty());
+}
+
+#[test]
+fn overlaps_incremental_windows() {
+    let now = OffsetDateTime::parse("2026-03-08T10:00:00Z", &Rfc3339).unwrap();
+    let checkpoint = DeltaCheckpoint {
+        last_started_at: Some("2026-03-08T09:45:00Z".into()),
+        ..Default::default()
+    };
+    assert_eq!(
+        since(&checkpoint, now).as_deref(),
+        Some("2026-03-08T09:44:00Z")
+    );
+    assert_eq!(since(&DeltaCheckpoint::default(), now), None);
+}
+
+#[test]
+fn pull_request_merges_keep_checks_until_the_head_changes() {
+    let first_head = "a".repeat(40);
+    let next_head = "b".repeat(40);
+    let now = "2026-03-08T10:00:00Z";
+    let entry = serde_json::json!({
+        "number": 7,
+        "title": "Patch",
+        "state": "open",
+        "url": "https://github.com/acme/demo/pull/7",
+        "labels": [],
+        "createdAt": now,
+        "updatedAt": now,
+        "draft": false
+    });
+    let old_data: PullRequest = serde_json::from_value(entry.clone()).unwrap();
+    assert!(old_data.head_sha.is_none() && old_data.checks.is_none());
+    let mut current = [old_data.clone()];
+    current[0].head_sha = Some(first_head.clone());
+    current[0].checks = Some(PullRequestCheckState {
+        head_sha: Some(first_head.clone()),
+        status: CheckStatus::Ready,
+        checked_at: Some(now.into()),
+        updated_at: now.into(),
+        jobs: Vec::new(),
+    });
+
+    let previous = current.to_vec();
+    current[0] = old_data.clone();
+    preserve_pull_request_checks(&mut current, previous);
+    assert_eq!(current[0].head_sha.as_deref(), Some(first_head.as_str()));
+    assert!(current[0].checks.is_some());
+    assert!(!check_attempt_is_current(
+        &current[0],
+        Some(&first_head),
+        Some(&first_head),
+        OffsetDateTime::parse(now, &Rfc3339).unwrap() - Duration::seconds(1),
+    ));
+
+    let mut new_data = old_data.clone();
+    new_data.head_sha = Some(first_head.clone());
+    let previous = current.to_vec();
+    current[0] = new_data.clone();
+    preserve_pull_request_checks(&mut current, previous);
+    assert!(current[0].checks.is_some());
+
+    new_data.head_sha = Some(next_head.clone());
+    let previous = current.to_vec();
+    current[0] = new_data;
+    preserve_pull_request_checks(&mut current, previous);
+    assert_eq!(current[0].head_sha.as_deref(), Some(next_head.as_str()));
+    assert!(current[0].checks.is_none());
+    assert!(!check_attempt_is_current(
+        &current[0],
+        Some(&first_head),
+        Some(&first_head),
+        OffsetDateTime::now_utc(),
+    ));
+}
+
+#[test]
+fn accepts_external_markdown_https_links_with_query_and_fragment() {
+    let path = "/project/123/replay/456";
+    let query = format!("filters={}&session=%2Fdemo", "a".repeat(900));
+    let input = format!("https://eu.posthog.com{path}?{query}#selected-event");
+    let url = markdown_web_url(&input).unwrap();
+    assert_eq!(url.host_str(), Some("eu.posthog.com"));
+    assert_eq!(url.path(), path);
+    assert_eq!(url.query(), Some(query.as_str()));
+    assert_eq!(url.fragment(), Some("selected-event"));
+    assert!(markdown_web_url("HTTPS://example.com:443/").is_ok());
+    assert_eq!(
+        markdown_web_url("https://example.com:8443/docs")
+            .unwrap()
+            .port(),
+        Some(8443)
+    );
+    assert!(github_web_url("https://github.com:8443/").is_err());
+    assert!(github_web_url(&input).is_err());
+}
+
+#[test]
+fn rejects_unsafe_or_ambiguous_markdown_urls() {
+    for input in [
+        "http://example.com/",
+        "//example.com/",
+        "https:/example.com/",
+        "https:example.com",
+        "https:///example.com/",
+        "https://",
+        "https://example.com:65536/",
+        "https://example.com:docs/",
+        "https://user:password@example.com/",
+        "https://@example.com/",
+        "https://example.com\\@github.com/",
+        "https://exam\nple.com/",
+        "https://example.com/\u{7f}",
+        "javascript:alert(1)",
+        "data:text/html,test",
+        "file:///tmp/test",
+        "mailto:person@example.com",
+    ] {
+        assert!(markdown_web_url(input).is_err(), "{input:?}");
+    }
+}

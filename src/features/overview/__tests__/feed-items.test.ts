@@ -1,0 +1,248 @@
+import { describe, expect, it } from 'vitest'
+
+import type { RepositorySnapshot } from '@/lib/bindings'
+
+import { collectFeedItems, countFeedItems, defaultFeedState, searchFeed } from '../feed-items'
+
+const status = {
+  error: null,
+  lastSyncedAt: null
+}
+
+const createdAt = '2026-12-01T10:00:00Z'
+const updatedAt = '2026-12-10T10:00:00Z'
+const common = {
+  number: 12,
+  title: 'Retry checkout',
+  body: 'Handle payment timeouts',
+  url: 'https://github.com/acme/store/issues/12',
+  state: 'OPEN',
+  author: 'octocat',
+  labels: [{
+    name: 'bug',
+    color: 'd73a4a'
+  }],
+  closedAt: null,
+  createdAt,
+  updatedAt
+}
+
+const snapshot: RepositorySnapshot = {
+  repository: {
+    id: 1,
+    fullName: 'acme/store',
+    description: null,
+    private: true,
+    url: 'https://github.com/acme/store'
+  },
+  issues: [common],
+  pullRequests: [
+    {
+      ...common,
+      title: 'Use backoff',
+      state: 'CLOSED',
+      draft: false,
+      mergedAt: updatedAt
+    },
+    {
+      ...common,
+      number: 13,
+      title: 'Improve tests',
+      draft: true,
+      mergedAt: null
+    }
+  ],
+  releases: [{
+    id: 33,
+    name: null,
+    tagName: 'v1.0.0',
+    body: null,
+    url: 'https://github.com/acme/store/releases/tag/v1.0.0',
+    draft: false,
+    prerelease: false,
+    author: null,
+    publishedAt: null,
+    createdAt
+  }],
+  alerts: [{
+    number: 1,
+    title: 'Dependency advisory',
+    packageName: 'example',
+    severity: 'high',
+    state: 'open',
+    url: 'https://github.com/acme/store/security/dependabot/1',
+    createdAt,
+    updatedAt,
+    ecosystem: 'npm',
+    vulnerableVersionRange: '< 2.0.0',
+    firstPatchedVersion: '2.0.0',
+    description: '## Impact\nSome fictional entries display an incorrect label.',
+    ghsaId: null,
+    cveId: null,
+    manifestPath: 'apps/demo/package.json'
+  }],
+  comments: [{
+    id: 1,
+    issueNumber: 12,
+    body: 'Reproduced on Safari',
+    url: 'https://github.com/acme/store/issues/12#issuecomment-1',
+    author: 'octocat',
+    createdAt,
+    updatedAt
+  }],
+  issuesStatus: status,
+  pullRequestsStatus: status,
+  releasesStatus: status,
+  alertsStatus: status,
+  alertsAvailability: 'unknown',
+  commentsStatus: status
+}
+
+describe('activity feed', () => {
+  it('uses repository and type to distinguish overlapping GitHub numbers', () => {
+    const fork = {
+      ...snapshot,
+      repository: {
+        ...snapshot.repository,
+        id: 2,
+        fullName: 'acme/fork'
+      }
+    }
+
+    const items = collectFeedItems([snapshot, fork])
+    expect(items).toHaveLength(10)
+    expect(new Set(items.map(item => item.id)).size).toBe(items.length)
+    expect(items.at(-1)?.kind).toBe('release')
+  })
+
+  it('matches metadata and cached discussion in a single search', () => {
+    const items = collectFeedItems([snapshot])
+    expect(searchFeed(items, 'Store SAFARI #12 bug', 'all', 'all').map(item => item.kind)).toEqual(['issue'])
+    expect(searchFeed(items, 'V1.0.0', 'release', 'all')).toHaveLength(1)
+    expect(searchFeed(items, 'example high', 'alert', 'all')).toHaveLength(1)
+  })
+
+  it('finds cached advisory text and metadata together', () => {
+    const items = collectFeedItems([snapshot])
+    expect(searchFeed(items, 'npm label apps/demo/package.json 2.0.0', 'all', 'all').map(item => item.kind))
+      .toEqual(['alert'])
+  })
+
+  it('keeps searchable cached alerts only for enabled and legacy repositories', () => {
+    const snapshots = (['enabled', 'unknown', 'disabled', 'inaccessible'] as const).map(alertsAvailability => ({
+      ...snapshot,
+      alertsAvailability,
+      alertsStatus: {
+        error: 'Offline',
+        lastSyncedAt: updatedAt
+      },
+      repository: {
+        ...snapshot.repository,
+        fullName: `acme/${alertsAvailability}`
+      }
+    }))
+
+    const items = collectFeedItems(snapshots)
+    expect(searchFeed(items, 'dependency advisory', 'all', 'all').map(item => item.repo).sort())
+      .toEqual(['acme/enabled', 'acme/unknown'])
+
+    expect(items.filter(item => item.kind === 'alert')).toHaveLength(2)
+    expect(snapshots.every(repository => repository.alerts.length === 1)).toBe(true)
+  })
+
+  it('shows only open issues, open pull requests, releases and open alerts in All', () => {
+    const [mergedPull, draftPull] = snapshot.pullRequests
+    const [openAlert] = snapshot.alerts
+    const items = collectFeedItems([{
+      ...snapshot,
+      issues: [common, {
+        ...common,
+        number: 44,
+        title: 'Closed checkout',
+        state: 'CLOSED'
+      }],
+      pullRequests: [
+        mergedPull,
+        draftPull,
+        {
+          ...draftPull,
+          number: 14,
+          title: 'Open checkout',
+          draft: false
+        },
+        {
+          ...draftPull,
+          number: 15,
+          title: 'Closed checkout pull',
+          state: 'CLOSED'
+        }
+      ],
+      alerts: [
+        openAlert,
+        {
+          ...openAlert,
+          number: 2,
+          state: 'fixed'
+        },
+        {
+          ...openAlert,
+          number: 3,
+          state: 'dismissed'
+        }
+      ]
+    }])
+
+    expect(searchFeed(items, '', 'all', 'all').map(item => item.id).sort()).toEqual([
+      'acme/store:alert:1',
+      'acme/store:issue:12',
+      'acme/store:pull:13',
+      'acme/store:pull:14',
+      'acme/store:release:33'
+    ])
+
+    expect(searchFeed(items, 'closed checkout', 'all', 'all')).toEqual([])
+    expect(searchFeed(items, 'closed checkout', 'issue', 'closed').map(item => item.number)).toEqual([44])
+    expect(searchFeed(items, 'closed checkout', 'pull', 'closed').map(item => item.number)).toEqual([15])
+
+    expect(countFeedItems(items, 'all', 'all')).toEqual({
+      all: 5,
+      issue: 1,
+      pull: 2,
+      release: 1,
+      alert: 1
+    })
+
+    expect(countFeedItems(items, 'pull', 'all')).toEqual({
+      all: 5,
+      issue: 1,
+      pull: 4,
+      release: 1,
+      alert: 1
+    })
+  })
+
+  it('defaults issues and pull requests to open', () => {
+    const items = collectFeedItems([{
+      ...snapshot,
+      issues: [common, {
+        ...common,
+        number: 44,
+        state: 'CLOSED'
+      }]
+    }])
+
+    expect(searchFeed(items, '', 'issue', defaultFeedState('issue')).map(item => item.number)).toEqual([12])
+    expect(searchFeed(items, '', 'issue', 'closed').map(item => item.number)).toEqual([44])
+    expect(searchFeed(items, '', 'issue', 'all')).toHaveLength(2)
+    expect(searchFeed(items, '', 'pull', defaultFeedState('pull')).map(item => item.state)).toEqual(['draft'])
+    expect(searchFeed(items, '', 'pull', 'all')).toHaveLength(2)
+  })
+
+  it('includes drafts in open pull requests and merged pull requests in closed', () => {
+    const items = collectFeedItems([snapshot])
+    expect(searchFeed(items, '', 'issue', 'open')).toHaveLength(1)
+    expect(searchFeed(items, '', 'issue', 'closed')).toHaveLength(0)
+    expect(searchFeed(items, '', 'pull', 'open').map(item => item.state)).toEqual(['draft'])
+    expect(searchFeed(items, '', 'pull', 'closed').map(item => item.state)).toEqual(['merged'])
+  })
+})

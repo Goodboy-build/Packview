@@ -1,0 +1,20 @@
+[package]
+name = "packview"
+version = "0.1.0"
+description = "Desktop interface for the GitHub CLI"
+license = "MIT"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+rusqlite = { version = "0.39", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tempfile = "3"
+time = { version = "0.3", features = ["formatting", "parsing"] }
+
+[dev-dependencies]
+ts-rs = "12.0.1"

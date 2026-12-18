@@ -1,0 +1,47 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
+
+import type { IssueComment, PreferenceChange, PullRequestCheckUpdate, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
+
+import { defaultWorkspacePreferences } from './workspace-preferences'
+
+export const workspaceClient = {
+  load: () => isTauri()
+    ? invoke<Workspace>('load_workspace')
+    : Promise.resolve({
+      repositories: [],
+      cliVersion: null,
+      preferences: defaultWorkspacePreferences
+    }),
+  updatePreferences: (change: PreferenceChange) => invoke<WorkspacePreferences>('update_preferences', { change }),
+  checkCli: () => invoke<string>('check_cli'),
+  list: (cursor: string | null) => invoke<RepositoryPage>('list_repositories', { cursor }),
+  add: (fullName: string) => invoke<RepositorySnapshot>('add_repository', { fullName }),
+  prepareSync: (fullNames: string[]) => invoke<void>('prepare_repository_sync', { fullNames }),
+  sync: (fullName: string) => invoke<RepositoryDelta>('sync_repository', { fullName }),
+  refreshPullChecks: (fullName: string, numbers: number[]) =>
+    invoke<PullRequestCheckUpdate[]>('refresh_pull_request_checks', {
+      fullName,
+      numbers
+    }),
+  remove: (fullName: string) => invoke<string | null>('remove_repository', { fullName }),
+  comment: (fullName: string, number: number, body: string) =>
+    invoke<IssueComment>('comment_issue', {
+      fullName,
+      number,
+      body
+    }),
+  open: (url: string) => invoke<void>('open_web_url', { url }),
+  openMarkdownUrl: (url: string) => invoke<void>('open_markdown_url', { url })
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export function probeMissingCli(cliVersion: string | null): Promise<string | null> {
+  if (cliVersion !== null || !isTauri()) {
+    return Promise.resolve(cliVersion)
+  }
+
+  return workspaceClient.checkCli()
+}

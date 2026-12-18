@@ -1,0 +1,86 @@
+@import "tailwindcss";
+@source not "../website";
+
+/* WebKit can animate a color inherited from the scroller, but ignores transitions on the thumb. */
+@property --scrollbar-thumb {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@theme inline {
+  /* The 8px workspace inset plus half a header centers the macOS controls at 26px. */
+  --spacing-titlebar: 36px;
+  --color-frame: var(--frame);
+  --color-gold: #ffb452;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --frame: #031620;
+  --background: #030b11;
+  --card: #06121b;
+  --foreground: #f2ede4;
+  --muted-foreground: #c1ced5;
+  --primary: #fff7e8;
+  --primary-foreground: var(--frame);
+  --accent: #112d3d;
+  --border: #192e3a;
+  --input: #607f95;
+  --ring: #52c6b3;
+  --live: #52c6b3;
+  --warning: #ffb452;
+  --popover: #0e2532;
+  --error: #ff805e;
+  --muted: var(--card);
+  --sidebar: var(--frame);
+  --detail: var(--card);
+}
+
+@theme inline {
+  --color-muted: var(--muted);
+  --color-sidebar: var(--sidebar);
+  --color-detail: var(--detail);
+  --color-destructive: var(--error);
+}
+
+@layer base {
+  html, body, #root {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    @apply bg-frame font-sans text-foreground antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: #355468 padding-box;
+  }
+}
