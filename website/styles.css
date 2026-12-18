@@ -77,6 +77,26 @@
   .line { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 
   .hero { position: relative; isolation: isolate; overflow: clip; }
+  @media (width >= 56rem) {
+    body > header { position: relative; z-index: 1; }
+
+    .hero {
+      --scene-rise: clamp(2.5rem, calc(6.75vw - 1.125rem), 5.5rem);
+      overflow: visible;
+      clip-path: inset(calc(-1 * var(--scene-rise)) 0 0);
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: calc(-1 * var(--scene-rise)) 0 0;
+      background: linear-gradient(var(--color-night), transparent 3.5rem),
+        linear-gradient(0deg, var(--color-night), transparent 4rem);
+      pointer-events: none;
+    }
+  }
+
   .hero-copy { padding-block: clamp(2.5rem, 3.8vw, 4rem) clamp(6.6rem, 8.7vw, 9.5rem); }
 
   h1 {
@@ -101,15 +121,28 @@
   .landscape {
     position: absolute;
     z-index: -2;
-    right: max(0px, calc((100% - 100rem) / 2));
-    --scene-overhang: min(5vw, 5rem);
-    bottom: calc(-1 * var(--scene-overhang));
-    width: min(86vw, 78rem);
-    mask-image: linear-gradient(transparent, black 8% 77%, transparent calc(100% - var(--scene-overhang))),
-      linear-gradient(90deg, transparent 20%, #0005 46%, black 57% 97%, transparent);
+    top: calc(-1 * var(--scene-rise));
+    right: max(2.5vw, calc(13vw - 7.875rem), calc((100% - 88rem) / 2));
+    width: min(99vw, calc(45vw + 40.5rem), 83rem);
+    overflow: clip;
+    mask-image: linear-gradient(transparent, black 7% 84%, transparent 98%),
+      linear-gradient(90deg, transparent 12%, #0006 36%, black 54% 94%, transparent);
     mask-composite: intersect;
   }
   .landscape img { width: 100%; }
+
+  /* Blend Barktail's ridge into the Packview valley before the moon and dogs. */
+  .landscape::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('./assets/night-watch.webp') 45.4% 41.5% / 114% auto no-repeat;
+    mask-image: linear-gradient(50deg, black 59%, transparent 61.2%),
+      linear-gradient(90deg, black 64.5%, transparent 67%),
+      linear-gradient(transparent 37%, black 42% 54%, transparent 62.5%);
+    mask-composite: intersect;
+    pointer-events: none;
+  }
 
   .branches {
     position: absolute;
@@ -204,10 +237,6 @@
     .wrap { width: 89%; }
   }
 
-  @media (56rem <= width < 64rem) {
-    .landscape { --scene-overhang: 2vw; width: 90vw; }
-  }
-
   @media (width < 56rem) {
     .hero-copy { padding-block: 2rem 0; text-align: center; }
     h1 { font-size: clamp(2.6rem, .85rem + 7.5vw, 4.7rem); }
@@ -215,14 +244,15 @@
     .hero-actions { justify-content: center; }
     .landscape {
       position: relative;
+      top: auto;
       right: auto;
-      bottom: auto;
-      left: 50%;
+      bottom: clamp(.25rem, calc(7vw - 1.15rem), 1.5rem);
+      left: 45.5%;
       width: min(145%, 57rem);
       margin-top: -.5rem;
       translate: -64% 0;
       mask-image: linear-gradient(transparent, black 12% 77%, transparent),
-        linear-gradient(90deg, transparent, black 38% 97%, transparent);
+        linear-gradient(90deg, transparent, black 38% 95%, transparent);
     }
     .branches {
       left: 0;
@@ -233,7 +263,7 @@
   }
 
   @media (40rem <= width < 56rem) {
-    .landscape { left: 102%; translate: -100% 0; }
+    .landscape { left: 97.5%; translate: -100% 0; }
   }
 
   @media (width < 40rem) {
