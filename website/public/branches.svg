@@ -1,0 +1,51 @@
+<svg id="draw" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 1440 120" stroke-linecap="round" stroke-width="3">
+  <title>Git branches</title>
+  <style>
+    circle { fill: #031620 }
+    @keyframes draw {
+      from { stroke-dashoffset: 1; }
+      to { stroke-dashoffset: 0; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      :root:target path {
+        stroke-dasharray: 1;
+        animation: draw 1.5s ease-in-out backwards;
+      }
+
+      :root:target circle {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: mark 320ms 830ms backwards;
+      }
+
+      :root:target circle:last-child {
+        animation-delay: 1250ms;
+      }
+
+      :root:target g:last-child circle:first-of-type {
+        animation-delay: 550ms;
+      }
+
+      @keyframes mark {
+        from { scale: 0; }
+        70% { scale: 1.2; }
+      }
+    }
+  </style>
+  <g stroke="#48bcae">
+    <path d="M-20 52C105 52 124 72 225 72S375 54 466 54C550 54 590 67 680 67S793 42 892 42" pathLength="1"/>
+    <circle cx="466" cy="54" r="6"/>
+    <circle cx="680" cy="67" r="6"/>
+  </g>
+  <g stroke="#e26d48">
+    <path d="M-20 94C139 94 175 72 225 72C323 72 349 98 448 98S531 85 616 85" pathLength="1"/>
+    <circle cx="448" cy="98" r="6"/>
+    <circle cx="616" cy="85" r="6"/>
+  </g>
+  <g stroke="#ffb452">
+    <path d="M-20 27C117 27 121 72 225 72C349 72 365 18 502 18C580 18 618 35 703 35" pathLength="1"/>
+    <circle cx="225" cy="72" r="6"/>
+    <circle cx="502" cy="18" r="6"/>
+    <circle cx="703" cy="35" r="6"/>
+  </g>
+</svg>
