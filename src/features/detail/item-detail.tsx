@@ -10,6 +10,7 @@ import { type FeedItem, kindNames } from '@/features/overview/feed-items'
 import { FeedStatus } from '@/features/overview/feed-status'
 
 import { AuthorAvatar } from './author-avatar'
+import { CopyItemNumber } from './copy-item-number'
 import { LabelBadge } from './label-badge'
 import { Markdown } from './markdown'
 import { VulnerabilityPanel } from './vulnerability-panel'
@@ -71,8 +72,16 @@ export function ItemDetail({
       }}
     >
       <div className='pack-feed-tools flex shrink-0 items-center justify-between gap-2 border-b border-border p-2.5'>
-        <span className='truncate px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'>
-          {kindNames[item.kind]} {item.number !== null && <span className='font-mono'>#{item.number}</span>}
+        <span className='group/copy flex min-w-0 items-center gap-1 px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'>
+          <span className='truncate'>{kindNames[item.kind]}</span>
+          {item.number !== null && (item.kind === 'issue' || item.kind === 'pull') && (
+            <CopyItemNumber
+              key={item.id}
+              number={item.number}
+              label={item.kind === 'issue' ? 'Copy issue number' : 'Copy pull request number'}
+            />
+          )}
+          {item.number !== null && item.kind === 'alert' && <span className='shrink-0 font-mono'>#{item.number}</span>}
         </span>
         <div className='flex shrink-0 gap-1'>
           {item.url && (

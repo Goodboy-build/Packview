@@ -15,6 +15,7 @@ use tauri::Manager;
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let directory = app.path().home_dir()?.join(".packview");
             settings::window_size::restore(app.handle(), &directory);

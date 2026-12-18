@@ -46,9 +46,9 @@ const secondComment: IssueComment = {
   updatedAt: '2026-12-03T11:00:00Z'
 }
 
-function renderDetail(comments: IssueComment[]) {
+function renderDetail(comments: IssueComment[], item: FeedItem = issue) {
   return renderToStaticMarkup(createElement(ItemDetail, {
-    item: issue,
+    item,
     comments,
     canComment: false,
     onPostComment: async () => {},
@@ -93,4 +93,31 @@ describe('ItemDetail discussion', () => {
     expect(trigger).not.toContain('>Open in GitHub')
   })
 
+})
+
+describe('ItemDetail number copy', () => {
+  it.each([
+    ['issue', 'Copy issue number'],
+    ['pull', 'Copy pull request number']
+  ] as const)('adds the accessible number copy action for a %s', (kind, label) => {
+    const markup = renderDetail([], {
+      ...issue,
+      kind
+    })
+
+    expect(markup).toContain('>#42</span><button')
+    expect(markup).toContain(`aria-label="${label}"`)
+    expect(markup).toContain('role="status"')
+  })
+
+  it('keeps the Dependabot number visible without a copy action', () => {
+    const markup = renderDetail([], {
+      ...issue,
+      kind: 'alert'
+    })
+
+    expect(markup).toContain('>#42</span>')
+    expect(markup).not.toContain('Copy issue number')
+    expect(markup).not.toContain('Copy pull request number')
+  })
 })
