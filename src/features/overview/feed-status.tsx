@@ -6,7 +6,7 @@ import {
 import type { FeedItem } from './feed-items'
 
 interface FeedStatusProps {
-  item: FeedItem
+  item: Pick<FeedItem, 'kind' | 'state' | 'severity'>
   showLabel?: boolean
 }
 

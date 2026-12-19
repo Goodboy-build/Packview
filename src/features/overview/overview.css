@@ -109,3 +109,51 @@
   background: var(--accent);
   color: var(--live);
 }
+
+.pack-pinned-issues-grid {
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline proximity;
+}
+
+@container (min-width: 30rem) {
+  .pack-pinned-issues-grid {
+    grid-auto-columns: calc((100% - 0.5rem) / 2);
+  }
+}
+
+@container (min-width: 39rem) {
+  .pack-pinned-issues-grid {
+    grid-auto-columns: calc((100% - 1rem) / 3);
+  }
+}
+
+.pack-pinned-issues-grid > li {
+  scroll-snap-align: start;
+}
+
+.pack-pinned-issue {
+  background: var(--sidebar);
+}
+
+.pack-pinned-issue:hover,
+.pack-pinned-issue[aria-current='true'] {
+  background: var(--accent);
+}
+
+.pack-pinned-issue[aria-current='true'] {
+  border-color: var(--live);
+}
+
+.pack-pinned-issue:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.pack-feed-linked-pulls {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 2.375rem;
+  translate: 0 -50%;
+}

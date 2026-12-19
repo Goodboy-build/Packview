@@ -7,15 +7,16 @@ const DropdownMenu = Menu.Root
 const DropdownMenuTrigger = Menu.Trigger
 const DropdownMenuRadioGroup = Menu.RadioGroup
 
-interface DropdownMenuContentProps extends Omit<Menu.Popup.Props, 'className'>, Pick<Menu.Positioner.Props, 'align' | 'sideOffset'> {
+interface DropdownMenuContentProps extends Omit<Menu.Popup.Props, 'className'>, Pick<Menu.Positioner.Props, 'align' | 'positionMethod' | 'sideOffset'> {
   className?: string
 }
 
-function DropdownMenuContent({ align = 'start', sideOffset = 4, className, ...props }: DropdownMenuContentProps) {
+function DropdownMenuContent({ align = 'start', positionMethod, sideOffset = 4, className, ...props }: DropdownMenuContentProps) {
   return (
     <Menu.Portal>
       <Menu.Positioner
         align={align}
+        positionMethod={positionMethod}
         sideOffset={sideOffset}
         className='z-50 outline-none data-anchor-hidden:invisible'
       >

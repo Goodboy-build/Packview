@@ -12,7 +12,6 @@ export function useVisiblePullRows(
   enabled: boolean,
   onVisiblePullChecks?: (targets: VisiblePullCheck[]) => void
 ) {
-  const intersections = useRef(new Map<HTMLElement, string>())
   const targets = useMemo(() => {
     const byId = new Map<string, VisiblePullCheck>()
     for (const item of items) {
@@ -31,15 +30,27 @@ export function useVisiblePullRows(
     return byId
   }, [items])
 
+  useVisibleFeedRows(scroll, pullRowSelector, targets, selectedItemId, enabled, onVisiblePullChecks)
+}
+
+export function useVisibleFeedRows<T>(
+  scroll: RefObject<HTMLDivElement | null>,
+  selector: string,
+  targets: ReadonlyMap<string, T>,
+  selectedItemId: string | null,
+  enabled: boolean,
+  onVisibleRows?: (targets: T[]) => void
+) {
+  const intersections = useRef(new Map<HTMLElement, string>())
   const publish = useEffectEvent(() => {
     const detailOverlay = selectedItemId && !window.matchMedia('(min-width: 1000px)').matches
     if (!enabled || detailOverlay || document.visibilityState === 'hidden') {
-      onVisiblePullChecks?.([])
+      onVisibleRows?.([])
       return
     }
 
     const visible = new Set(intersections.current.values())
-    onVisiblePullChecks?.(Array.from(visible).flatMap(id => {
+    onVisibleRows?.(Array.from(visible).flatMap(id => {
       const target = targets.get(id)
       return target ? [target] : []
     }))
@@ -85,7 +96,7 @@ export function useVisiblePullRows(
     })
 
     function reconcileRow(row: HTMLElement) {
-      const id = row.matches(pullRowSelector) && root?.contains(row)
+      const id = row.matches(selector) && root?.contains(row)
         ? row.dataset.pullId ?? row.dataset.itemId
         : undefined
 
@@ -107,11 +118,11 @@ export function useVisiblePullRows(
     function reconcileSubtree(node: Node) {
       if (node instanceof HTMLElement) {
         reconcileRow(node)
-        node.querySelectorAll<HTMLElement>(pullRowSelector).forEach(reconcileRow)
+        node.querySelectorAll<HTMLElement>(selector).forEach(reconcileRow)
       }
     }
 
-    root.querySelectorAll<HTMLElement>(pullRowSelector).forEach(reconcileRow)
+    root.querySelectorAll<HTMLElement>(selector).forEach(reconcileRow)
     const changes = new MutationObserver(records => {
       const previousCount = inView.size
       for (const record of records) {
@@ -132,7 +143,7 @@ export function useVisiblePullRows(
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-pull-row', 'data-pull-id', 'data-item-id']
+      attributeFilter: ['data-pull-row', 'data-pull-id', 'data-issue-row', 'data-item-id']
     })
 
     media.addEventListener('change', updateVisibility)
@@ -146,7 +157,7 @@ export function useVisiblePullRows(
       media.removeEventListener('change', updateVisibility)
       document.removeEventListener('visibilitychange', updateVisibility)
     }
-  }, [enabled, scroll])
+  }, [enabled, scroll, selector])
 
   useEffect(() => {
     publish()

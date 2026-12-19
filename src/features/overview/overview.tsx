@@ -7,7 +7,8 @@ import {
 
 import './overview.css'
 
-import type { Repository } from '@/lib/bindings'
+import type { VisibleIssueMetadata } from '@/features/repositories/visible-issue-metadata'
+import type { LinkedPullRequest, Repository } from '@/lib/bindings'
 
 import { Dashboard } from '@/features/dashboard/dashboard'
 import { RepositoryHealthDashboard } from '@/features/dashboard/repository-health-dashboard'
@@ -16,11 +17,13 @@ import { samePullCheckVersion, type VisiblePullCheck } from '@/features/reposito
 
 import { dashboardAlertStatus, type ScopedAlertStatus } from './dashboard-alert-status'
 import { formatFeedDate } from './feed-format'
-import { countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, filterPersonalFeed, kindNames, type PersonalFeedMode, searchFeed } from './feed-items'
+import { countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, filterPersonalFeed, kindNames, type PersonalFeedMode, searchFeed, splitPinnedIssues } from './feed-items'
 import { FeedStatus } from './feed-status'
+import { IssueLinkedPulls } from './issue-linked-pulls'
 import { hasIncompletePersonalActivity, PersonalFeedFilter, supportsPersonalFilter } from './personal-feed-filter'
+import { PinnedIssueCards } from './pinned-issue-cards'
 import { PullRequestChecks } from './pull-request-checks'
-import { useVisiblePullRows } from './use-visible-pull-rows'
+import { useVisibleFeedRows, useVisiblePullRows } from './use-visible-pull-rows'
 
 interface OverviewProps {
   items: readonly FeedItem[]
@@ -33,8 +36,12 @@ interface OverviewProps {
   allRepositoriesExcluded?: boolean
   initialSync?: 'queued' | 'syncing' | null
   selectedItemId: string | null
+  linkedDrawerOpen?: boolean
   onSelect: (id: string, origin: HTMLButtonElement) => void
   onVisiblePullChecks?: (targets: VisiblePullCheck[]) => void
+  issueLinks?: ReadonlyMap<string, readonly LinkedPullRequest[]>
+  onOpenLinkedPullRequest?: (link: LinkedPullRequest, origin: HTMLButtonElement) => Promise<void>
+  onVisibleIssueMetadata?: (targets: VisibleIssueMetadata[]) => void
   loadingPullChecks?: ReadonlyMap<string, VisiblePullCheck>
 }
 
@@ -85,7 +92,7 @@ const pageSize = 100
 
 export function Overview({
   items, dashboardRepositories, dashboardSelection, currentLogin = null, currentLoginStatus, participantStatus, alertsStatus, allRepositoriesExcluded, initialSync,
-  selectedItemId, onSelect, onVisiblePullChecks, loadingPullChecks
+  selectedItemId, linkedDrawerOpen = false, onSelect, onVisiblePullChecks, loadingPullChecks, issueLinks, onOpenLinkedPullRequest, onVisibleIssueMetadata
 }: OverviewProps) {
   const pendingInitialSync = items.length === 0 ? initialSync : null
   const isGlobalDashboard = dashboardRepositories !== undefined
@@ -130,10 +137,12 @@ export function Overview({
     [currentLogin, deferredQuery, items, kind, personalMode, stateFilter]
   )
 
-  const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
+  const { pinned, regular } = useMemo(() => splitPinnedIssues(filtered), [filtered])
+  const lastPage = Math.max(0, Math.ceil(regular.length / pageSize) - 1)
   const currentPage = Math.min(page, lastPage)
   const start = currentPage * pageSize
-  const visible = useMemo(() => filtered.slice(start, start + pageSize), [filtered, start])
+  const visible = useMemo(() => regular.slice(start, start + pageSize), [regular, start])
+  const showPins = currentPage === 0 && pinned.length > 0
   const alertStatus = dashboardAlertStatus(alertsStatus)
   const alertsDisabled = kind === 'alert' && alertStatus === 'disabled'
   const hasActivityFilters = Boolean(query.trim()) || personalMode !== 'all'
@@ -161,10 +170,33 @@ export function Overview({
     && !deferredQuery.trim() && (isGlobalDashboard || !selectedItemId) && !pendingInitialSync && hasDashboardData
 
   const pullCheckItems = showDashboard && isGlobalDashboard ? filtered : visible
-  const modalDetailOpen = isGlobalDashboard && selectedItemId !== null
+  const modalDetailOpen = linkedDrawerOpen || (isGlobalDashboard && selectedItemId !== null)
   useVisiblePullRows(scroll, pullCheckItems, selectedItemId, !allRepositoriesExcluded && !modalDetailOpen, onVisiblePullChecks)
+  const issueTargets = useMemo(() => {
+    const targets = new Map<string, VisibleIssueMetadata>()
+    for (const { id, kind, number, repo, repositoryId } of showPins ? [...pinned, ...visible] : visible) {
+      if (kind === 'issue' && number !== null && repositoryId !== undefined) {
+        targets.set(id, {
+          id,
+          number,
+          repo,
+          repositoryId
+        })
+      }
+    }
 
-  let resultsTitle = `${filtered.length.toLocaleString()} ${filtered.length === 1 ? 'result' : 'results'}`
+    return targets
+  }, [pinned, showPins, visible])
+
+  useVisibleFeedRows(scroll, '[data-issue-row]', issueTargets, selectedItemId,
+    Boolean(onVisibleIssueMetadata) && !allRepositoriesExcluded && !modalDetailOpen, onVisibleIssueMetadata)
+
+
+  let resultsTitle = `${regular.length.toLocaleString()} ${regular.length === 1 ? 'result' : 'results'}`
+  if (showPins && regular.length === 0) {
+    resultsTitle = `${pinned.length.toLocaleString()} ${pinned.length === 1 ? 'pinned issue' : 'pinned issues'}`
+  }
+
   if (showDashboard && personalMode === 'all') {
     resultsTitle = 'Activity feed'
   } else if (kind === 'alert' && hasInaccessibleAlerts && alertStatus === 'unavailable') {
@@ -197,7 +229,7 @@ export function Overview({
     function focusSearch(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault()
-        if (!isGlobalDashboard || !selectedItemId) {
+        if (!modalDetailOpen) {
           search.current?.focus()
           search.current?.select()
         }
@@ -206,18 +238,18 @@ export function Overview({
 
     window.addEventListener('keydown', focusSearch)
     return () => window.removeEventListener('keydown', focusSearch)
-  }, [isGlobalDashboard, selectedItemId])
+  }, [modalDetailOpen])
 
   useEffect(() => {
     const previous = previousSelection.current
     previousSelection.current = selectedItemId
-    if (!isGlobalDashboard && previous && !selectedItemId && document.activeElement === document.body) {
+    if (!modalDetailOpen && !isGlobalDashboard && previous && !selectedItemId && document.activeElement === document.body) {
       const row = scroll.current?.querySelector<HTMLButtonElement>(`[data-item-id="${CSS.escape(previous)}"]`)
       const target = row ?? search.current
       target?.focus()
     }
 
-  }, [isGlobalDashboard, selectedItemId])
+  }, [isGlobalDashboard, modalDetailOpen, selectedItemId])
 
   useEffect(() => {
     if (focusCategory.current === kind) {
@@ -385,6 +417,15 @@ export function Overview({
             onNavigate={navigateFromDashboard}
           />
         )}
+        {showPins && (
+          <PinnedIssueCards
+            items={pinned}
+            issueLinks={issueLinks}
+            selectedItemId={selectedItemId}
+            onSelect={onSelect}
+            onOpenLinkedPullRequest={onOpenLinkedPullRequest}
+          />
+        )}
         <div className='pack-feed-tools sticky top-0 z-[1] flex min-h-8 flex-wrap items-center justify-between gap-x-3 border-b border-border px-3 text-[11px] text-muted-foreground'>
           <span
             role='status'
@@ -419,85 +460,107 @@ export function Overview({
             {alertAccessNote}
           </p>
         )}
-        {visible.length > 0 && incompletePersonalActivity && (
+        {(showPins || visible.length > 0) && incompletePersonalActivity && (
           <p className='border-b border-border px-3 py-2 text-xs text-muted-foreground'>{participantNote}</p>
         )}
         {visible.length
           ? (
             <ul aria-label='Activity results'>
-              {visible.map((item, index) => (
-                <li key={item.id}>
-                  <Button
-                    className='pack-feed-row flex min-h-[3.55rem] w-full items-center gap-3 border-b border-border px-3 py-2 text-left'
-                    data-item-id={item.id}
-                    data-pull-row={item.kind === 'pull' ? '' : undefined}
-                    aria-current={selectedItemId === item.id ? 'true' : undefined}
-                    onClick={event => onSelect(item.id, event.currentTarget)}
-                    onKeyDown={(event) => {
-                      let next: number
-                      switch (event.key) {
-                        case 'ArrowDown': next = index + 1; break
-                        case 'ArrowUp': next = index - 1; break
-                        case 'Home': next = 0; break
-                        case 'End': next = visible.length - 1; break
-                        default: return
-                      }
+              {visible.map((item, index) => {
+                const links = item.kind === 'issue' ? issueLinks?.get(item.id) : undefined
+                const linkedPulls = links?.length && onOpenLinkedPullRequest
+                  ? <IssueLinkedPulls
+                    issueRepo={item.repo}
+                    links={links}
+                    onOpen={onOpenLinkedPullRequest}
+                  />
+                  : null
 
-                      event.preventDefault()
-                      scroll.current?.querySelectorAll<HTMLButtonElement>('.pack-feed-row')[next]?.focus()
-                    }}
+                return (
+                  <li
+                    key={item.id}
+                    className='relative'
                   >
-                    <FeedStatus item={item} />
-                    <span className='grid min-w-0 flex-1 gap-0.5'>
-                      <span className='truncate text-[13px] font-medium'>{item.title}</span>
-                      <span className='flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground'>
-                        <span className='min-w-0 truncate'>{item.repo}</span>
-                        {item.number !== null && <span className='shrink-0 font-mono'>#{item.number}</span>}
-                        <span aria-hidden='true'>·</span>
-                        <span className={item.kind === 'pull' ? 'shrink-0' : 'truncate'}>{item.tag || kindNames[item.kind]}</span>
-                        {item.kind === 'pull' && (
-                          <PullRequestChecks
-                            checks={item.checks}
-                            loading={samePullCheckVersion(item, loadingPullChecks?.get(item.id))}
-                          />
-                        )}
-                      </span>
-                    </span>
-                    {item.labels.length > 0 && (
-                      <span className='pack-feed-labels min-w-0 max-w-[33%] shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap'>
-                        {item.labels.slice(0, 2).map(label => (
-                          <LabelBadge
-                            key={label.name}
-                            label={label}
-                            truncate
-                          />
-                        ))}
-                      </span>
-                    )}
-                    {item.kind === 'alert' && item.severity && (
-                      <span
-                        className='pack-feed-severity shrink-0 rounded px-1.5 py-0.5 text-[10px] capitalize'
-                        data-severity={item.severity}
-                        aria-hidden='true'
-                      >{item.severity}</span>
-                    )}
-                    <time
-                      className='pack-feed-date shrink-0 text-[11px] tabular-nums text-muted-foreground'
-                      dateTime={item.updatedAt}
-                      title={formatFeedDate(item.updatedAt, true)}
+                    <Button
+                      data-issue-row={item.kind === 'issue' ? '' : undefined}
+                      className='pack-feed-row flex min-h-[3.55rem] w-full items-center gap-3 border-b border-border px-3 py-2 text-left'
+                      data-item-id={item.id}
+                      data-pull-row={item.kind === 'pull' ? '' : undefined}
+                      aria-current={selectedItemId === item.id ? 'true' : undefined}
+                      onClick={event => onSelect(item.id, event.currentTarget)}
+                      onKeyDown={(event) => {
+                        let next: number
+                        switch (event.key) {
+                          case 'ArrowDown': next = index + 1; break
+                          case 'ArrowUp': next = index - 1; break
+                          case 'Home': next = 0; break
+                          case 'End': next = visible.length - 1; break
+                          default: return
+                        }
+
+                        event.preventDefault()
+                        scroll.current?.querySelectorAll<HTMLButtonElement>('.pack-feed-row')[next]?.focus()
+                      }}
                     >
-                      {formatFeedDate(item.updatedAt)}
-                    </time>
-                    <ChevronRight
-                      className='size-3.5 shrink-0 text-muted-foreground'
-                      aria-hidden='true'
-                    />
-                  </Button>
-                </li>
-              ))}
+                      <FeedStatus item={item} />
+                      <span className='grid min-w-0 flex-1 gap-0.5'>
+                        <span className='flex min-w-0 items-center gap-1.5 text-[13px] font-medium'>
+                          <span className='truncate'>{item.title}</span>
+                        </span>
+                        <span className='flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground'>
+                          <span className='min-w-0 truncate'>{item.repo}</span>
+                          {item.number !== null && <span className='shrink-0 font-mono'>#{item.number}</span>}
+                          <span aria-hidden='true'>·</span>
+                          <span className={item.kind === 'pull' ? 'shrink-0' : 'truncate'}>{item.tag || kindNames[item.kind]}</span>
+                          {item.kind === 'pull' && (
+                            <PullRequestChecks
+                              checks={item.checks}
+                              loading={samePullCheckVersion(item, loadingPullChecks?.get(item.id))}
+                            />
+                          )}
+                        </span>
+                      </span>
+                      {item.labels.length > 0 && (
+                        <span className='pack-feed-labels min-w-0 max-w-[33%] shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap'>
+                          {item.labels.slice(0, 2).map(label => (
+                            <LabelBadge
+                              key={label.name}
+                              label={label}
+                              truncate
+                            />
+                          ))}
+                        </span>
+                      )}
+                      {item.kind === 'alert' && item.severity && (
+                        <span
+                          className='pack-feed-severity shrink-0 rounded px-1.5 py-0.5 text-[10px] capitalize'
+                          data-severity={item.severity}
+                          aria-hidden='true'
+                        >{item.severity}</span>
+                      )}
+                      <time
+                        className='pack-feed-date shrink-0 text-[11px] tabular-nums text-muted-foreground'
+                        dateTime={item.updatedAt}
+                        title={formatFeedDate(item.updatedAt, true)}
+                      >
+                        {formatFeedDate(item.updatedAt)}
+                      </time>
+                      {linkedPulls && <span
+                        aria-hidden='true'
+                        className='w-7 shrink-0'
+                      />}
+                      <ChevronRight
+                        className='size-3.5 shrink-0 text-muted-foreground'
+                        aria-hidden='true'
+                      />
+                    </Button>
+                    {linkedPulls && <div className='pack-feed-linked-pulls'>{linkedPulls}</div>}
+                  </li>
+                )
+              })}
             </ul>
           )
-          : (kind !== 'alert' || alertStatus !== 'unavailable' || !hasInaccessibleAlerts) && (
+          : !showPins && (kind !== 'alert' || alertStatus !== 'unavailable' || !hasInaccessibleAlerts) && (
             <div
               className='grid min-h-40 content-center justify-items-center gap-2 px-4 text-center data-[fill=true]:h-[calc(100%-2rem)]'
               data-fill={!showDashboard}
@@ -540,7 +603,7 @@ export function Overview({
       </div>
       {lastPage > 0 && (
         <footer className='pack-feed-tools flex items-center justify-between border-t border-border px-3 py-1 text-[11px] text-muted-foreground'>
-          <span>{start + 1}–{start + visible.length} of {filtered.length.toLocaleString()}</span>
+          <span>{start + 1}–{start + visible.length} of {regular.length.toLocaleString()}</span>
           <div className='flex gap-1'>
             <Button
               className='pack-feed-control grid size-7 place-items-center rounded'

@@ -171,3 +171,69 @@ describe('All activity dashboard', () => {
     expect(markup).toContain('Syncing repository activity')
   })
 })
+
+it('places matching pins before pagination and keeps linked pull controls outside the issue button', () => {
+  const ordinary: FeedItem = {
+    id: 'acme/demo:issue:1',
+    kind: 'issue',
+    number: 1,
+    repo: 'acme/demo',
+    title: 'Ordinary open issue',
+    url: '',
+    body: null,
+    author: null,
+    labels: [],
+    state: 'open',
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+    tag: null,
+    severity: null
+  }
+
+  const pinned = {
+    ...ordinary,
+    id: 'acme/demo:issue:150',
+    number: 150,
+    title: 'Pinned open issue',
+    pinned: true
+  }
+
+  const closed = {
+    ...pinned,
+    id: 'acme/demo:issue:151',
+    number: 151,
+    title: 'Pinned closed issue',
+    state: 'closed'
+  }
+
+  const markup = renderOverview({
+    items: [...Array.from({ length: 100 }, (_, i) => ({
+      ...ordinary,
+      id: `acme/demo:issue:${i + 1}`,
+      number: i + 1
+    })), pinned, closed],
+    issueLinks: new Map([[pinned.id, [{
+      number: 4,
+      title: 'Fix the tracked issue',
+      url: 'https://github.com/acme/other/pull/4',
+      repository: 'acme/other',
+      state: 'OPEN',
+      draft: false
+    }]]]),
+    onOpenLinkedPullRequest: async () => {}
+  })
+
+  const results = markup.split('aria-label="Activity results"')[1]
+
+  expect(markup.indexOf('Pinned issues')).toBeLessThan(markup.indexOf('Activity feed'))
+  expect(markup.match(/data-item-id="acme\/demo:issue:150"/g)).toHaveLength(1)
+  expect(markup).not.toContain('Pinned closed issue')
+  expect(results).not.toContain('Pinned open issue')
+  expect(results.match(/class="pack-feed-row/g)).toHaveLength(100)
+  expect(markup).toMatch(/Pinned open issue.*?<\/button><div[^>]*><button[^>]*aria-label="Open linked pull request acme\/other#4"/)
+
+  const cardsOnly = renderOverview({ items: [pinned] })
+  expect(cardsOnly).toContain('Pinned issues')
+  expect(cardsOnly).not.toContain('No activity in this view')
+  expect(cardsOnly).not.toContain('aria-label="Activity results"')
+})

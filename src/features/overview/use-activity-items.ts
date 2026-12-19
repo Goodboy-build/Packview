@@ -4,11 +4,14 @@ import type { RepositorySnapshot } from '@/lib/bindings'
 
 import { collectFeedItems } from './feed-items'
 
-function sameActivity(left: RepositorySnapshot, right: RepositorySnapshot) {
+export function sameActivity(left: RepositorySnapshot, right: RepositorySnapshot) {
+  const leftPins = left.pinnedIssueNumbers ?? []
+  const rightPins = right.pinnedIssueNumbers ?? []
   return left.repository.id === right.repository.id && left.repository.fullName === right.repository.fullName
     && left.issues === right.issues && left.pullRequests === right.pullRequests
     && left.releases === right.releases && left.alerts === right.alerts
     && left.alertsAvailability === right.alertsAvailability && left.comments === right.comments
+    && leftPins.length === rightPins.length && leftPins.every(number => rightPins.includes(number))
 }
 
 export function useActivityItems(snapshots: readonly RepositorySnapshot[]) {

@@ -1,4 +1,4 @@
-import type { AlertsAvailability, Label, PullRequestCheckState, RepositorySnapshot } from '@/lib/bindings'
+import type { AlertsAvailability, IssueMilestone, Label, PullRequestCheckState, RepositorySnapshot } from '@/lib/bindings'
 
 export type FeedKind = 'issue' | 'pull' | 'release' | 'alert'
 
@@ -7,6 +7,8 @@ export interface FeedItem {
   repo: string
   kind: FeedKind
   number: number | null
+  pinned?: boolean
+  milestone?: IssueMilestone | null
   title: string
   url: string
   body: string | null
@@ -47,8 +49,9 @@ export function canShowCachedAlerts(availability?: AlertsAvailability) {
 }
 
 export function collectFeedItems(snapshots: readonly RepositorySnapshot[]): FeedItem[] {
-  return snapshots.flatMap(({ repository, issues, pullRequests, releases, alerts, alertsAvailability, comments }) => {
+  return snapshots.flatMap(({ repository, issues, pullRequests, releases, alerts, alertsAvailability, comments, pinnedIssueNumbers }) => {
     const repo = repository.fullName
+    const pinnedIssues = new Set(pinnedIssueNumbers)
     const commentsByIssue = new Map<number, string[]>()
     for (const comment of comments) {
       const existing = commentsByIssue.get(comment.issueNumber)
@@ -65,6 +68,8 @@ export function collectFeedItems(snapshots: readonly RepositorySnapshot[]): Feed
         id: `${repo}:issue:${issue.number}`,
         repo,
         kind: 'issue',
+        repositoryId: repository.id,
+        pinned: pinnedIssues.has(issue.number),
         state: issue.state.toLowerCase(),
         commentText: commentsByIssue.get(issue.number)?.join(' '),
         tag: null,
@@ -198,4 +203,17 @@ export function searchFeed(items: readonly FeedItem[], query: string, kind: Feed
 
     return terms.every(term => haystack.includes(term))
   })
+}
+
+export function splitPinnedIssues(items: readonly FeedItem[]) {
+  const pinned: FeedItem[] = []
+  const rest: FeedItem[] = []
+  for (const item of items) {
+    (item.kind === 'issue' && item.pinned ? pinned : rest).push(item)
+  }
+
+  return {
+    pinned,
+    regular: rest
+  }
 }

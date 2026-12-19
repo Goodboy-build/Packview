@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { RepositorySnapshot } from '@/lib/bindings'
 
 import { collectFeedItems, countFeedItems, defaultFeedState, filterPersonalFeed, searchFeed } from '../feed-items'
+import { sameActivity } from '../use-activity-items'
 
 const status = {
   error: null,
@@ -346,4 +347,31 @@ describe('personal activity feed', () => {
     const items = collectFeedItems([snapshot])
     expect(filterPersonalFeed(items, 'all', null)).toBe(items)
   })
+})
+
+it('recognizes pin-only snapshot updates without remapping identical pin sets', () => {
+  const prior = {
+    ...snapshot,
+    pinnedIssueNumbers: [12, 14]
+  }
+
+  expect(sameActivity(prior, {
+    ...prior,
+    pinnedIssueNumbers: [14, 12]
+  })).toBe(true)
+
+  expect(sameActivity(prior, {
+    ...prior,
+    pinnedIssueNumbers: [12, 15]
+  })).toBe(false)
+
+  expect(sameActivity(prior, {
+    ...prior,
+    pinnedIssueNumbers: []
+  })).toBe(false)
+
+  expect(sameActivity(snapshot, {
+    ...snapshot,
+    pinnedIssueNumbers: []
+  })).toBe(true)
 })
