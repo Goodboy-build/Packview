@@ -4,8 +4,11 @@ import { describe, expect, it } from 'vitest'
 
 import { Markdown } from '../markdown'
 
-function render(text: string) {
-  return renderToStaticMarkup(createElement(Markdown, { text }))
+function render(text: string, fullName?: string) {
+  return renderToStaticMarkup(createElement(Markdown, {
+    text,
+    fullName
+  }))
 }
 
 describe('Markdown', () => {
@@ -62,6 +65,37 @@ describe('Markdown', () => {
     expect(html.match(/<button\b/g)).toHaveLength(2)
     expect(html).toContain(`title="${bare}">${bare}</button>`)
     expect(html).toContain('title="https://docs.example.test:8443/guide">Docs</button>')
+  })
+
+  it('renders local and qualified conversation references', () => {
+    const html = render('See #123 and acme/other.repo#7.', 'acme/current')
+
+    expect(html).toContain('title="https://github.com/acme/current/issues/123">#123</button>')
+    expect(html).toContain('title="https://github.com/acme/other.repo/issues/7">acme/other.repo#7</button>')
+  })
+
+  it('preserves escaped mentions, colors, unrelated URLs, code, images and existing links', () => {
+    const html = render([
+      String.raw`foo#123 and \#123, then #123.`,
+      '',
+      'color: #123 and background-color: #123456',
+      '',
+      'http://example.test/other#7',
+      '',
+      '`#12` and [#13](https://example.test) and ![#14](https://example.test/image)',
+      '',
+      '```text',
+      '#15',
+      '```'
+    ].join('\n'), 'acme/current')
+
+    expect(html).toContain('foo#123 and #123, then <button')
+    expect(html).toContain('color: #123 and background-color: #123456')
+    expect(html).toContain('<code>#12</code>')
+    expect(html).toContain('title="https://example.test/">#13</button>')
+    expect(html).toContain('<span>#14</span>')
+    expect(html).toContain('<code class="language-text">#15')
+    expect(html.match(/class="pack-markdown-link"/g)).toHaveLength(2)
   })
 
   it('leaves unapproved destinations inert', () => {

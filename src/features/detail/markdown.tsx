@@ -4,10 +4,16 @@ import remarkGfm from 'remark-gfm'
 
 import './markdown.css'
 
+import type { ConversationReference } from './linked-conversation'
+
 import { attachmentId } from '@/lib/attachment-client'
 import { errorMessage, workspaceClient } from '@/lib/workspace-client'
 
 import { AttachmentPreview } from './attachment-preview'
+import { MarkdownCodeBlock } from './markdown-code-block'
+import { prepareMarkdownDisclosures } from './markdown-disclosures'
+import { markdownReferences } from './markdown-references'
+import { remarkGithubAttachmentImages } from './remark-github-attachment-images'
 
 interface MarkdownProps {
   text: string
@@ -35,12 +41,18 @@ const webUrl: UrlTransform = (value, key) => {
 
 interface MarkdownLinkProps {
   href?: string
+  reference?: ConversationReference
   children?: ReactNode
 }
 
 const InsideMarkdownLink = createContext(false)
 
-function MarkdownLink({ href, children }: MarkdownLinkProps) {
+export const MarkdownConversationContext = createContext<
+  ((href: string, reference?: ConversationReference, origin?: HTMLElement) => boolean) | undefined
+>(undefined)
+
+function MarkdownLink({ href, reference, children }: MarkdownLinkProps) {
+  const openConversation = useContext(MarkdownConversationContext)
   const [error, setError] = useState('')
   if (!href) {
     return <span>{children}</span>
@@ -52,9 +64,11 @@ function MarkdownLink({ href, children }: MarkdownLinkProps) {
         type='button'
         className='pack-markdown-link'
         title={href}
-        onClick={() => {
+        onClick={event => {
           setError('')
-          void workspaceClient.openMarkdownUrl(href).catch(reason => setError(errorMessage(reason)))
+          if (!openConversation?.(href, reference, event.currentTarget)) {
+            void workspaceClient.openMarkdownUrl(href).catch(reason => setError(errorMessage(reason)))
+          }
         }}
       ><InsideMarkdownLink.Provider value>{children}</InsideMarkdownLink.Provider></button>
       {error && <span
@@ -95,6 +109,15 @@ function markdownComponents(text: string, fullName: string | undefined): Compone
       const start = node?.position?.start.line
       const line = start === undefined ? undefined : lines[start - 1]?.trim()
       const id = line === href || line === `<${href}>` ? attachmentId(href) : undefined
+      const repo = node?.properties['data-pack-reference-repo']
+      const number = node?.properties['data-pack-reference-number']
+      const reference = typeof repo === 'string' && typeof number === 'string'
+        ? {
+          repo,
+          number: Number(number)
+        }
+        : undefined
+
       return id
         ? (
           <AttachmentPreview
@@ -103,26 +126,32 @@ function markdownComponents(text: string, fullName: string | undefined): Compone
             original={<MarkdownLink href={href}>Open attachment</MarkdownLink>}
           />
         )
-        : <MarkdownLink href={href}>{children}</MarkdownLink>
+        : <MarkdownLink
+          href={href}
+          reference={reference}
+        >{children}</MarkdownLink>
     },
     img: ({ alt, src }) => <MarkdownImage
       alt={alt}
       src={src}
       fullName={fullName}
     />,
-    table: ({ children }) => <div className='pack-markdown-table'><table>{children}</table></div>
+    table: ({ children }) => <div className='pack-markdown-table'><table>{children}</table></div>,
+    pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>
   }
 }
 
 export const Markdown = memo(function Markdown({ text, fullName }: MarkdownProps) {
+  const { source, plugin } = prepareMarkdownDisclosures(text)
+
   return (
     <div className='pack-markdown'>
       <MarkdownRenderer
-        components={markdownComponents(text, fullName)}
-        remarkPlugins={[remarkGfm]}
+        components={markdownComponents(source, fullName)}
+        remarkPlugins={[remarkGfm, remarkGithubAttachmentImages, markdownReferences(source, fullName), plugin]}
         skipHtml
         urlTransform={webUrl}
-      >{text}</MarkdownRenderer>
+      >{source}</MarkdownRenderer>
     </div>
   )
 })
