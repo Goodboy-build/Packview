@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookMarked, CircleMinus, LayoutDashboard, Lock, RefreshCw, TerminalSquare, Users } from 'lucide-react'
+import { BookMarked, Building2, CircleMinus, Folder, LayoutDashboard, Lock, TerminalSquare, UserRound } from 'lucide-react'
 
 import type { Repository, RepositorySnapshot } from '@/lib/bindings'
 
 import { Button } from '@/components/ui/button'
+import { LoadingIcon } from '@/components/ui/loading-icon'
 import { cn } from '@/lib/utils'
 
 import { GitIcon } from './git-icon'
@@ -45,7 +46,20 @@ function repositoryActivityColor(activity: number, now: number) {
   return 'text-muted-foreground'
 }
 
-const rowStyle = 'flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm font-medium hover:bg-accent focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:text-primary'
+const rowStyle = 'flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm font-medium hover:bg-accent focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:text-primary'
+
+function groupOwnerIcon(members: readonly RepositorySnapshot[]) {
+  const ownerTypes = new Set(members.flatMap(({ repository }) => {
+    const type = repository.ownerType
+    return type === 'Organization' || type === 'User' ? [type] : []
+  }))
+
+  if (ownerTypes.size === 1) {
+    return ownerTypes.has('Organization') ? Building2 : UserRound
+  }
+
+  return Folder
+}
 
 export function WorkspaceSidebar({
   repositories, active, cliVersion, syncing, excludedRepositories, onSelect, onAdd,
@@ -83,10 +97,10 @@ export function WorkspaceSidebar({
   const excludedNames = useMemo(() => new Set(excludedRepositories.map(name => name.toLowerCase())), [excludedRepositories])
 
   return (
-    <aside className='flex w-[clamp(8.5rem,23vw,13.5rem)] shrink-0 flex-col overflow-hidden pr-1'>
+    <aside className='flex w-46 shrink-0 flex-col overflow-hidden md:w-64'>
       <nav
         aria-label='Repository views'
-        className='min-h-0 flex-1 overflow-y-auto px-1 pb-3'
+        className='min-h-0 flex-1 overflow-y-auto px-2'
       >
         <button
           type='button'
@@ -98,11 +112,12 @@ export function WorkspaceSidebar({
           <LayoutDashboard className='size-4 shrink-0 text-gold' />
           <span className='truncate'>Dashboard</span>
         </button>
-        <h2 className='mt-5 mb-1 px-2 text-[10px] font-semibold tracking-widest text-muted-foreground uppercase'>Repositories</h2>
+        <h2 className='px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'>Repositories</h2>
         {repositories.length === 0 && <p className='px-2 py-1 text-xs text-muted-foreground'>No repositories added</p>}
-        <div className='divide-y divide-border/75'>
+        <div className='divide-y divide-border'>
           {groups.map(({ owner, repositories: members }) => {
             const key = owner.toLowerCase()
+            const OwnerIcon = groupOwnerIcon(members)
             const expanded = expandedOwners.has(key)
             const visible = expanded ? members : members.slice(0, previewSize)
             const extraCount = members.length - previewSize
@@ -112,27 +127,30 @@ export function WorkspaceSidebar({
             return (
               <section
                 key={key}
-                className='py-1.5'
+                className='pb-2'
                 aria-label={`Repositories for ${owner}`}
               >
                 <h3>
                   <button
                     type='button'
-                    className={cn(rowStyle, 'min-h-8 min-w-0 gap-1.5 px-2 text-xs font-semibold min-[640px]:text-sm', hiddenSelection && 'bg-accent text-primary')}
+                    className={cn(rowStyle, 'min-h-10.5 min-w-0 font-semibold', hiddenSelection && 'bg-accent text-primary')}
                     aria-label={hiddenSelection ? `${owner} repositories, current repository ${hiddenSelection.fullName}` : `${owner} repositories`}
                     aria-current={(isSelected && 'page') || (hiddenSelection && 'location') || undefined}
                     title={owner}
                     onClick={() => onSelect(owner)}
                   >
-                    <Users
+                    <OwnerIcon
                       aria-hidden='true'
-                      className='size-3.5 shrink-0 text-muted-foreground'
+                      className='size-4 shrink-0 text-muted-foreground'
                     />
                     <span className='min-w-0 flex-1 truncate'>{owner}</span>
                     <span className='shrink-0 text-[10px] font-medium tabular-nums text-muted-foreground'>{members.length}</span>
                   </button>
                 </h3>
-                <ul id={groupId}>
+                <ul
+                  id={groupId}
+                  className='space-y-px'
+                >
                   {visible.map(({ repository, alerts, alertsAvailability, activity }) => {
                     const name = repository.fullName.slice(repository.fullName.indexOf('/') + 1)
                     const isSyncing = syncing.includes(repository.fullName)
@@ -162,7 +180,7 @@ export function WorkspaceSidebar({
                       <li
                         key={repository.fullName}
                         className={cn(
-                          'group my-0.5 flex min-w-0 items-center rounded-md hover:bg-accent focus-within:bg-accent',
+                          'group flex min-w-0 items-center rounded-md hover:bg-accent focus-within:bg-accent',
                           isActive && 'bg-accent text-primary'
                         )}
                       >
@@ -172,15 +190,15 @@ export function WorkspaceSidebar({
                           aria-label={[repository.fullName, ...metadata].join(', ')}
                           onClick={() => onSelect(repository.fullName)}
                           title={`${repository.fullName} · ${metadata.join(' · ')}`}
-                          className='flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-xs font-medium focus-visible:outline-ring'
+                          className='flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm font-medium focus-visible:outline-ring aria-[current=page]:font-semibold'
                         >
-                          <StatusIcon
-                            aria-hidden='true'
-                            className={cn('size-3.5 shrink-0', repositoryActivityColor(activity, now), isSyncing && 'hidden min-[640px]:block')}
-                          />
-                          {isSyncing && <RefreshCw className='size-3.5 shrink-0 text-muted-foreground motion-safe:animate-spin min-[640px]:hidden' />}
+                          <LoadingIcon
+                            loading={isSyncing}
+                            className='text-muted-foreground'
+                          >
+                            <StatusIcon className={cn('size-3.5', repositoryActivityColor(activity, now))} />
+                          </LoadingIcon>
                           <span className='min-w-0 flex-1 truncate'>{name}</span>
-                          {isSyncing && <RefreshCw className='hidden size-3 shrink-0 text-muted-foreground motion-safe:animate-spin min-[640px]:block' />}
                         </button>
                         <RepositoryActions
                           name={repository.fullName}
@@ -213,7 +231,7 @@ export function WorkspaceSidebar({
           })}
         </div>
       </nav>
-      <div className='grid gap-2 border-t border-border/75 p-1 pt-2'>
+      <div className='mx-2 grid shrink-0 gap-2 border-t border-border py-2'>
         <div className='flex items-center gap-1 px-2 py-1 text-xs text-muted-foreground min-[900px]:gap-2'>
           <TerminalSquare className='size-3.5 shrink-0' />
           <span className='shrink-0 whitespace-nowrap'>GitHub CLI</span>
@@ -225,24 +243,13 @@ export function WorkspaceSidebar({
           {cliVersion && <RateLimitIndicator />}
         </div>
         <Button
-          className='w-full min-w-0 gap-1.5 px-2 text-xs'
+          className='w-full min-w-0 gap-1.5 px-2 text-xs md:text-sm'
           variant='gold'
           aria-label='Add repository'
           onClick={onAdd}
         >
           <GitIcon />
-          <span
-            aria-hidden='true'
-            className='truncate min-[640px]:hidden'
-          >
-            Add repo
-          </span>
-          <span
-            aria-hidden='true'
-            className='hidden truncate min-[640px]:inline'
-          >
-            Add repository
-          </span>
+          <span className='truncate'>Add repository</span>
         </Button>
       </div>
     </aside>

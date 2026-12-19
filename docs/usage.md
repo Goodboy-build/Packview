@@ -10,7 +10,7 @@ Click **Add repository**, beside the Git icon in the sidebar, to browse the repo
 
 ## Browse activity
 
-In the sidebar, select **Dashboard**, an owner, or a single repository. A divider separates owner groups, each showing its three most recently active repositories. Selecting an owner opens all its tracked repositories. Use **Show N more** to expand the list or **Show less** to shorten it. Expanded lists reset when Packview reopens. Repository icons are teal for cached GitHub activity in the past 24 hours, blue for activity in the past week, and muted for older or unknown activity.
+In the sidebar, select **Dashboard**, an owner, or a single repository. A divider separates owner groups, each showing its three most recently active repositories. Selecting an owner opens all its tracked repositories. Use **Show N more** to expand the list or **Show less** to shorten it. Expanded lists reset when Packview reopens. Owner icons distinguish organizations and personal accounts. Repository icons are teal for cached GitHub activity in the past 24 hours, blue for activity in the past week, and muted for older or unknown activity. A refresh icon takes their place while a repository syncs.
 
 When you hover over a repository row or focus it with the keyboard, the **…** menu replaces the Dependabot count badge. From there you can sync the repository, open it in GitHub, or remove it.
 
@@ -52,4 +52,4 @@ Open an issue, enter text under **Add a comment**, and click **Post comment**. P
 
 Packview uses one workspace per macOS user. It saves workspace settings, including repository exclusions and detail pane width, in `~/.packview/config.json`. It stores repository data in `~/.packview/cache.sqlite3` for offline use. Switching GitHub CLI accounts leaves the existing workspace and its cached data, including any previously synced private repository content, available on that Mac.
 
-To stop tracking a repository and delete its local cache, open its sidebar **…** menu, choose **Remove…**, and confirm. If a repository is renamed or transferred, remove the old entry and add it using its new address.
+To stop tracking a repository and delete its local cache, choose **Remove…** from its sidebar **…** menu and confirm. If a repository is renamed or transferred, remove the old entry and add it using its new address.

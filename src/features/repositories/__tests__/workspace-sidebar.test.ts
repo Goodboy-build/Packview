@@ -49,12 +49,17 @@ const snapshot: RepositorySnapshot = {
   commentsStatus: status
 }
 
-function renderSidebar(repository: RepositorySnapshot, repositories = [repository], active: string | null = repository.repository.fullName) {
+function renderSidebar(
+  repository: RepositorySnapshot,
+  repositories = [repository],
+  active: string | null = repository.repository.fullName,
+  syncing: string[] = []
+) {
   return renderToStaticMarkup(createElement(WorkspaceSidebar, {
     repositories,
     active,
     cliVersion: '2.82.1',
-    syncing: [],
+    syncing,
     excludedRepositories: ['Northstar/Desktop'],
     onSelect: () => {},
     onAdd: () => {},
@@ -70,6 +75,37 @@ describe('repository rows', () => {
     const markup = renderSidebar(snapshot, [snapshot], null)
     expect(markup).toContain('aria-current="page" aria-label="Dashboard"')
     expect(markup).toContain('>Dashboard</span>')
+  })
+
+  it.each([
+    ['Organization', 'building-2'],
+    ['User', 'user-round'],
+    [undefined, 'folder']
+  ])('uses the owner icon for GitHub owner type %s', (ownerType, expectedIcon) => {
+    const repository = {
+      ...snapshot,
+      repository: {
+        ...snapshot.repository,
+        ownerType
+      }
+    }
+
+    expect(renderSidebar(repository)).toContain(`lucide-${expectedIcon}`)
+  })
+
+  it('switches status icons in one fixed slot and retains the right-hand actions', () => {
+    const active = snapshot.repository.fullName
+    const idle = renderSidebar(snapshot)
+    const syncing = renderSidebar(snapshot, [snapshot], active, [active])
+    const iconSlot = syncing.slice(syncing.indexOf('pack-loading-icon')).split('</button>')[0]
+    expect(iconSlot).toContain('data-loading=""')
+    expect(iconSlot).toContain('aria-hidden="true"')
+    expect(iconSlot).toContain('pack-loading-icon-symbol')
+    expect(iconSlot).toContain('pack-loading-icon-spinner')
+    expect(iconSlot).toContain('motion-safe:animate-spin')
+    expect(idle).not.toContain('data-loading')
+    expect(syncing).toContain('syncing, excluded from Dashboard')
+    expect(syncing).toContain('aria-label="Actions for Northstar/Desktop"')
   })
 
   it('keeps an excluded mixed-case repository selectable and exposes a separate actions menu', () => {

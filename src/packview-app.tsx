@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
-import { ExternalLink, Layers2, LayoutDashboard, RefreshCw, Trash2, X } from 'lucide-react'
+import { ExternalLink, Layers2, LayoutDashboard, RefreshCw, X } from 'lucide-react'
 
 import type { Repository } from '@/lib/bindings'
 
@@ -164,16 +164,16 @@ export function App() {
   }
 
   return (
-    <div className='flex h-full flex-col px-2 pb-2'>
+    <div className='flex h-full flex-col pr-2 pb-2'>
       <header
         data-tauri-drag-region=''
-        className='flex h-12 shrink-0 select-none items-center gap-2 pl-[5.5rem] text-sm font-semibold text-primary'
+        className='flex h-12 shrink-0 select-none items-center gap-2 pl-22 text-lg font-semibold text-primary'
       >
-        <RepositoryMark className='pointer-events-none size-4.5' />
+        <RepositoryMark className='pointer-events-none size-[26px]' />
         <span className='pointer-events-none'>Packview</span>
       </header>
       <div
-        className='flex min-h-0 flex-1 gap-1'
+        className='flex min-h-0 flex-1'
         inert={!workspaceVisible}
       >
         <WorkspaceSidebar
@@ -212,21 +212,12 @@ export function App() {
               </span>
             )}
             {repo && (
-              <>
-                <RepositoryToolbarAction
-                  label='Open repository on GitHub'
-                  onClick={() => openRepository(repo.url)}
-                >
-                  <ExternalLink aria-hidden='true' />
-                </RepositoryToolbarAction>
-                <RepositoryToolbarAction
-                  label='Remove repository'
-                  disabled={workspace.busy || viewSyncing}
-                  onClick={() => setRemovalTarget(repo)}
-                >
-                  <Trash2 aria-hidden='true' />
-                </RepositoryToolbarAction>
-              </>
+              <RepositoryToolbarAction
+                label='Open repository on GitHub'
+                onClick={() => openRepository(repo.url)}
+              >
+                <ExternalLink aria-hidden='true' />
+              </RepositoryToolbarAction>
             )}
             {scope.length > 0 && (
               <div className='flex shrink-0 items-center'>

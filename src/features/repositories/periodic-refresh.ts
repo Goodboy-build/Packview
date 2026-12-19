@@ -22,6 +22,10 @@ export function repositoryRefreshAt(
   attempt: RefreshAttempt | undefined,
   now: number
 ) {
+  if (snapshot.repository.ownerType === undefined && !attempt) {
+    return 0
+  }
+
   const lastRefresh = attempt?.startedAt ?? Math.max(...[
     snapshot.issuesStatus,
     snapshot.pullRequestsStatus,

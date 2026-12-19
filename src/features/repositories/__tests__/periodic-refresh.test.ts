@@ -22,6 +22,7 @@ function repository(lastSyncedAt: string | null, commentAt?: number): Repository
       fullName: 'pack/repo',
       description: null,
       private: false,
+      ownerType: 'Organization',
       url: 'https://github.com/pack/repo'
     },
     issues: [],
@@ -67,6 +68,25 @@ describe('repositoryRefreshAt', () => {
       startedAt: now - 3 * minute,
       finishedAt: now
     }, now)).toBe(now + 30_000)
+  })
+
+  it('schedules a one-time early refresh for a legacy repository owner without rushing retries', () => {
+    const knownOwner = repository(iso(syncedAt), now - 30 * day)
+    const legacy = {
+      ...knownOwner,
+      repository: {
+        ...knownOwner.repository,
+        ownerType: undefined
+      }
+    }
+
+    expect(repositoryRefreshAt(legacy, null, undefined, now)).toBe(0)
+    expect(repositoryRefreshAt(legacy, null, {
+      startedAt: now,
+      finishedAt: now
+    }, now)).toBe(now + 60 * minute)
+
+    expect(repositoryRefreshAt(knownOwner, null, undefined, now)).toBe(syncedAt + 60 * minute)
   })
 
   it('coalesces nearby background deadlines and preserves a shared cycle across staggered completions', () => {
