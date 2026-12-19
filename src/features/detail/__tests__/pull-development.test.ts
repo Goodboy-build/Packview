@@ -29,7 +29,7 @@ describe('PR development links', () => {
     expect(row).toContain(issue.title)
     expect(row).toMatch(/class="[^"]*\btruncate\b[^"]*">Validate keyboard navigation/)
     expect(row).toMatch(/sr-only">(?:State:\s*)?closed<\/span>/i)
-    expect(row.replace(/<[^>]+>/g, '')).toContain('northstar/tooling#31')
+    expect(row).toMatch(/>northstar\/tooling<\/span><span\b[^>]*>#31<\/span>/)
   })
 
   it('uses neutral copy for merged PRs and quietly identifies cached data', () => {
