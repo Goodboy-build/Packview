@@ -1,0 +1,30 @@
+ROADMAP.md
+  s_5966e15ac516f8::t_a3d80c2fd9fb90 1-5
+  s_8a7f800409e859::t_ffb9d125282342 22-25
+  s_5966e15ac516f8::t_f749d0590077d0 6-14,19-21
+  s_8a7f800409e859::t_46861b284611cb 15-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0fb5bb2e220e17506afb632f4c63bd5150848f3f9243483b0f21986fcfecf74f",
+  "prompts": {},
+  "sessions": {
+    "s_5966e15ac516f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28b93-7c66-78d1-a286-512afd6166a6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
