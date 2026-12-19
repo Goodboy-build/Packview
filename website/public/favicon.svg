@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Packview</title>
+  <defs>
+    <linearGradient id="pv-favicon-gold" x2="5%" y2="100%">
+      <stop stop-color="#ffe190"/>
+      <stop offset=".5" stop-color="#ffb452"/>
+      <stop offset="1" stop-color="#f38732"/>
+    </linearGradient>
+    <linearGradient id="pv-favicon-ink" x1="35%" x2="50%" y2="100%">
+      <stop stop-color="#254663"/>
+      <stop offset=".5" stop-color="#102337"/>
+      <stop offset="1" stop-color="#05121d"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="256" fill="url(#pv-favicon-gold)"/>
+  <g transform="translate(256 261) scale(6.9) translate(-731.8 -274.2)" fill="url(#pv-favicon-ink)">
+    <ellipse cx="713.5" cy="261.6" rx="5.8" ry="8.3" transform="rotate(10 713.5 261.6)"/>
+    <ellipse cx="731.1" cy="254.5" rx="6.4" ry="9.3" transform="rotate(20 731.1 254.5)"/>
+    <ellipse cx="747.6" cy="263" rx="6.2" ry="9.5" transform="rotate(37 747.6 263)"/>
+    <ellipse cx="752.6" cy="282.8" rx="5.7" ry="8.1" transform="rotate(48 752.6 282.8)"/>
+    <path d="M708 281C710.6 276.4 716.4 277.6 721 273.8C728.3 267.6 736.5 270.4 736.8 279.7C736.9 286 742.6 294 738.6 299.2C733.1 306.4 726.7 297.3 721.9 294.9C716.4 292.1 702.8 291.7 708 281Z"/>
+  </g>
+</svg>

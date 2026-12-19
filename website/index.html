@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en" class="bg-night text-cream antialiased">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Packview · The multi-repo dashboard for GitHub</title>
+  <meta name="description" content="Follow issues, pull requests, releases and Dependabot alerts across GitHub repositories with Packview for macOS.">
+  <meta name="theme-color" content="#031620">
+  <link rel="canonical" href="https://packview.build/">
+  <link rel="icon" href="./favicon.ico" sizes="any">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Packview">
+  <meta property="og:title" content="Packview · The multi-repo dashboard for GitHub">
+  <meta property="og:description" content="Follow issues, pull requests, releases and Dependabot alerts across GitHub repositories on macOS.">
+  <meta property="og:url" content="https://packview.build/">
+  <meta property="og:image" content="https://packview.build/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Packview, the multi-repo dashboard for GitHub. Three dogs sit on a mountain ledge under a full moon.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="./assets/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <svg class="hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="github" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 .7a11.6 11.6 0 0 0-3.67 22.61c.58.1.79-.25.79-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.77 2.72 1.26 3.38.96.1-.75.4-1.26.74-1.55-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.45-2.31 1.2-3.12-.12-.3-.52-1.48.11-3.08 0 0 .98-.31 3.19 1.19a11.1 11.1 0 0 1 5.81 0c2.21-1.5 3.18-1.19 3.18-1.19.64 1.6.24 2.78.12 3.08.74.81 1.19 1.85 1.19 3.12 0 4.46-2.71 5.44-5.3 5.73.42.36.79 1.07.79 2.16v3.18c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/>
+    </symbol>
+    <symbol id="dashboard" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m0-10h12"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="activity" viewBox="0 0 24 24"><path d="M5 7h11m-7 5h10M5 17h11"/><circle cx="19" cy="7" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="19" cy="17" r="1"/></symbol>
+    <symbol id="sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4l-2 2m0-5v5h5m-5 4a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 1-8 8H5l1.5-3.5A8 8 0 1 1 20 11Z"/><path d="M9 10h6m-6 4h3"/></symbol>
+  </svg>
+
+  <header class="wrap flex items-center justify-between gap-4 py-5 md:py-6">
+    <a href="#top" class="brand"><img src="./assets/logo-on-dark.svg" width="164" height="28" alt="Packview"></a>
+    <nav aria-label="Main" class="flex items-center gap-4 text-[0.94rem] font-medium text-slate-200 sm:gap-8 lg:gap-10">
+      <a class="hidden py-2 sm:block" href="#features">Features</a>
+      <a class="hidden py-2 sm:block" href="#quick-start">Quick start</a>
+      <a class="inline-flex items-center gap-1 py-2" href="https://github.com/Goodboy-build/Packview/blob/main/docs/usage.md">
+        Docs <svg class="icon line" aria-hidden="true"><use href="#external"/></svg>
+      </a>
+      <a class="button secondary github-button" href="https://github.com/Goodboy-build/Packview" aria-label="Packview on GitHub">
+        <svg class="icon" aria-hidden="true"><use href="#github"/></svg><span class="max-sm:sr-only">GitHub</span>
+      </a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap hero-copy">
+        <h1 id="headline">The multi-repo<br>dashboard for<br><strong>GitHub.</strong></h1>
+        <p class="hero-description">Track issues, pull requests and releases across repositories on macOS.</p>
+        <div class="hero-actions flex flex-wrap items-center gap-3 sm:gap-4">
+          <a class="button primary" href="#quick-start">
+            <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M17.05 12.54c.04 3.59 3.15 4.79 3.19 4.81-.03.08-.5 1.7-1.64 3.37-.99 1.44-2.01 2.88-3.63 2.91-1.59.04-2.1-.94-3.92-.94s-2.39.91-3.9.98c-1.56.06-2.75-1.56-3.75-3.01C1.36 17.71-.2 12.33 1.89 8.7a5.82 5.82 0 0 1 4.9-2.97c1.53-.03 2.98 1.04 3.91 1.04.94 0 2.69-1.29 4.54-1.1.78.03 2.95.31 4.35 2.36-.11.08-2.6 1.53-2.54 4.51ZM14.06 3.72C14.89 2.71 15.45 1.31 15.3 0c-1.2.05-2.65.8-3.51 1.8-.77.9-1.45 2.33-1.26 3.61 1.34.11 2.7-.68 3.53-1.69Z" transform="translate(1 0)"/>
+            </svg>
+            Get started
+          </a>
+          <a class="button secondary" href="#preview" id="show-preview">
+            <svg class="icon line" aria-hidden="true"><use href="#dashboard"/></svg>
+            View dashboard
+          </a>
+        </div>
+      </div>
+      <div class="landscape">
+        <img src="./assets/moonlit-pack.webp" width="1280" height="719" alt="" fetchpriority="high">
+        <div class="pack-tails" aria-hidden="true"></div>
+      </div>
+      <svg class="branches" viewBox="0 0 1440 120" fill="none" stroke-linecap="round" stroke-width="3" aria-hidden="true">
+        <g stroke="#48bcae">
+          <path d="M-20 52C105 52 124 72 225 72S375 54 466 54C550 54 590 67 680 67S793 42 892 42" pathLength="1"/>
+          <circle cx="466" cy="54" r="6"/>
+          <circle cx="680" cy="67" r="6"/>
+        </g>
+        <g stroke="#e26d48">
+          <path d="M-20 94C139 94 175 72 225 72C323 72 349 98 448 98S531 85 616 85" pathLength="1"/>
+          <circle cx="448" cy="98" r="6"/>
+          <circle cx="616" cy="85" r="6"/>
+        </g>
+        <g stroke="#ffb452">
+          <path d="M-20 27C117 27 121 72 225 72C349 72 365 18 502 18C580 18 618 35 703 35" pathLength="1"/>
+          <circle cx="225" cy="72" r="6"/>
+          <circle cx="502" cy="18" r="6"/>
+          <circle cx="703" cy="35" r="6"/>
+        </g>
+      </svg>
+    </section>
+
+    <div class="wrap">
+      <a id="preview" class="window block" href="./packview.png" target="_blank" rel="noopener" aria-label="Open the full-size Packview screenshot in a new tab">
+        <img class="w-full" src="./packview.png" width="2880" height="1800" alt="The Packview dashboard on macOS, with tracked repositories in a sidebar and their GitHub activity in the main feed.">
+      </a>
+
+      <section id="features" class="features reveal grid gap-10 md:grid-cols-3 md:gap-12 lg:gap-18" aria-label="Features">
+        <article>
+          <svg class="feature-icon line text-gold" aria-hidden="true"><use href="#activity"/></svg>
+          <h2>Search across repos</h2>
+          <p>Filter the feed by activity type, including Dependabot alerts. Search across repositories and check live CI on open pull requests.</p>
+        </article>
+        <article>
+          <svg class="feature-icon line text-mint" aria-hidden="true"><use href="#sync"/></svg>
+          <h2>Read offline</h2>
+          <p>Read previously synced issues and other activity offline. Packview refreshes active repositories more often while it’s open.</p>
+        </article>
+        <article>
+          <svg class="feature-icon line text-coral" aria-hidden="true"><use href="#chat"/></svg>
+          <h2>Reply to issues</h2>
+          <p>Read issue conversations and post Markdown comments with your GitHub CLI account.</p>
+        </article>
+      </section>
+    </div>
+
+    <section id="quick-start" class="quick-start" aria-labelledby="setup-heading">
+      <div class="wrap reveal grid items-center gap-9 lg:grid-cols-2 lg:gap-16">
+        <div>
+          <p class="platform">Quick start</p>
+          <h2 id="setup-heading">Run Packview on macOS</h2>
+          <p>Build from source with Git, Node.js 24, pnpm 12.15.0, rustup, Xcode command line tools and the <a href="https://cli.github.com/">GitHub CLI</a>.</p>
+          <p>When Packview opens, select <strong>Add repository</strong> and choose a repository, enter <code>owner/repo</code>, or paste its GitHub URL.</p>
+          <a class="usage-link" href="https://github.com/Goodboy-build/Packview/blob/main/docs/usage.md">Read the usage guide <svg class="icon line" aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+
+        <div class="terminal min-w-0">
+          <div class="terminal-bar flex items-center justify-between gap-2">
+            <span>Terminal</span>
+            <button type="button" class="copy-button" id="copy" hidden><svg class="icon line" aria-hidden="true"><use href="#copy-icon"/></svg><span aria-live="polite">Copy commands</span></button>
+          </div>
+          <pre><code id="commands"><span>gh auth login --hostname github.com</span>
+<span>git clone https://github.com/<wbr>Goodboy-build/Packview.git</span>
+<span>cd Packview</span>
+<span>pnpm install --frozen-lockfile</span>
+<span>pnpm tauri dev</span></code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap site-footer flex flex-wrap items-center justify-between gap-6">
+    <a href="#top" class="brand"><img src="./assets/logo-on-dark.svg" width="148" height="25" alt="Packview"></a>
+    <nav aria-label="Project" class="flex flex-wrap gap-x-6 gap-y-3">
+      <a href="https://github.com/Goodboy-build/Packview">GitHub</a>
+      <a href="https://github.com/Goodboy-build/Packview/blob/main/CONTRIBUTING.md">Contribute</a>
+      <a href="https://github.com/Goodboy-build/Packview/releases">Releases</a>
+      <a href="https://github.com/Goodboy-build/Packview/blob/main/LICENSE">MIT license</a>
+      <a href="#top">Back to top ↑</a>
+    </nav>
+  </footer>
+  <dialog id="dashboard-preview" aria-labelledby="preview-title" closedby="any" class="preview-dialog">
+    <div class="preview-toolbar">
+      <span id="preview-title">Packview dashboard</span>
+      <div class="flex items-center gap-2">
+        <a class="preview-original" href="./packview.png" target="_blank" rel="noopener" aria-label="Open full-size screenshot in a new tab">
+          Open full size <svg class="icon line" aria-hidden="true"><use href="#external"/></svg>
+        </a>
+        <form method="dialog">
+          <button type="submit" class="preview-close" aria-label="Close dashboard preview" autofocus>
+            <svg class="icon line" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </form>
+      </div>
+    </div>
+    <a class="preview-image" href="./packview.png" target="_blank" rel="noopener" title="Open full-size screenshot" aria-label="Open full-size dashboard screenshot in a new tab">
+      <img src="./packview.png" width="2880" height="1800" alt="The Packview dashboard on macOS, with tracked repositories in a sidebar and their GitHub activity in the main feed.">
+    </a>
+  </dialog>
+</body>
+</html>

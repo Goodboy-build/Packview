@@ -1,0 +1,43 @@
+@media (width >= 1000px) {
+  .detail-stack {
+    width: var(--detail-stack-width);
+  }
+
+  .detail-panel {
+    position: static;
+    flex-shrink: 0;
+  }
+
+  .detail-drawer {
+    left: auto;
+    box-shadow: -10px 0 24px #0006;
+  }
+}
+
+/* Interpolate progress directly to keep WebKit's drawer and backdrop in sync at the endpoints. */
+@property --detail-drawer-progress {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+.detail-drawer {
+  --detail-drawer-progress: 1;
+  transform: translate3d(calc((1 - var(--detail-drawer-progress)) * 100%), 0, 0);
+}
+
+.detail-drawer-backdrop {
+  --detail-drawer-progress: 1;
+  opacity: var(--detail-drawer-progress);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .detail-drawer,
+  .detail-drawer-backdrop {
+    transition: --detail-drawer-progress 240ms ease-in-out;
+  }
+
+  :is(.detail-drawer, .detail-drawer-backdrop):is([data-starting-style], [data-ending-style]) {
+    --detail-drawer-progress: 0;
+  }
+}

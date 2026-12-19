@@ -1,0 +1,34 @@
+.pack-loading-icon {
+  display: grid;
+  place-items: center;
+}
+
+.pack-loading-icon-symbol,
+.pack-loading-icon-spinner {
+  grid-area: 1 / 1;
+}
+
+.pack-loading-icon-spinner,
+.pack-loading-icon[data-loading] .pack-loading-icon-symbol {
+  opacity: 0;
+}
+
+.pack-loading-icon[data-loading] .pack-loading-icon-spinner {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pack-loading-icon-symbol,
+  .pack-loading-icon-spinner {
+    transition: opacity 180ms ease, filter 180ms ease;
+  }
+
+  .pack-loading-icon-spinner,
+  .pack-loading-icon[data-loading] .pack-loading-icon-symbol {
+    filter: blur(2px);
+  }
+
+  .pack-loading-icon[data-loading] .pack-loading-icon-spinner {
+    filter: none;
+  }
+}
