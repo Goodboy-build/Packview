@@ -140,55 +140,76 @@
 }
 
 .repository-health-table-scroll {
-  max-height: 350px;
-  overflow: auto;
+  overflow-x: auto;
 }
 
-.repository-health-table-scroll:focus-visible {
+.repository-health-table-scroll:focus-visible,
+.repository-health-table-scroll tbody:focus-visible {
   outline: 2px solid var(--live);
   outline-offset: -2px;
 }
 
 .repository-health-table-scroll table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
+  --comparison-columns: minmax(96px, 1.35fr) minmax(88px, 1fr) minmax(78px, 1fr) minmax(112px, 1.1fr) minmax(84px, .85fr);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 467px;
+  max-height: 350px;
   text-align: left;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.repository-health-table-scroll th,
-.repository-health-table-scroll td {
-  padding: 7px 8px;
+/* Force identical scrollbar gutters in WebKit. Only the body can overflow vertically. */
+.repository-health-table-scroll :is(thead, tbody) {
+  display: grid;
+  grid-template-columns: var(--comparison-columns);
+  overflow: hidden scroll;
 }
 
 .repository-health-table-scroll thead {
-  position: sticky;
-  z-index: 1;
-  top: 0;
+  border-bottom: 1px solid var(--border);
   background: var(--card);
-  box-shadow: 0 -1px var(--card);
+}
+
+.repository-health-table-scroll thead::-webkit-scrollbar-thumb {
+  visibility: hidden;
+}
+
+.repository-health-table-scroll tbody {
+  grid-auto-rows: minmax(50px, auto);
+  align-content: start;
+  background: var(--background);
+}
+
+.repository-health-table-scroll tr {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.repository-health-table-scroll :is(th, td) {
+  min-width: 0;
+  align-content: center;
+  padding: 7px 8px;
 }
 
 .repository-health-table-scroll thead th {
-  border-bottom: 1px solid var(--border);
   color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 550;
 }
 
-.repository-health-table-scroll tbody :is(th, td) {
-  min-width: 0;
-  height: 50px;
+.repository-health-table-scroll tbody tr:not(:last-child) {
   border-bottom: 1px solid var(--border);
+}
+
+.repository-health-table-scroll tbody :is(th, td) {
+  min-height: 0;
+  padding-block: 6px;
   background: var(--background);
   cursor: pointer;
   font-size: 12px;
-}
-
-.repository-health-table-scroll tbody tr:last-child :is(th, td) {
-  border-bottom: none;
 }
 
 .repository-health-table-scroll tbody tr[data-selected='false']:hover :is(th, td) {
@@ -208,7 +229,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 150px;
+  max-inline-size: min(100%, 150px);
   padding: 2px 3px;
   border-radius: 4px;
   text-align: left;
@@ -351,6 +372,11 @@
 }
 
 @container repository-health (width < 500px) {
+  .repository-health-table-scroll table {
+    --comparison-columns: minmax(88px, 1.35fr) minmax(57px, 1fr) minmax(48px, 1fr) minmax(103px, 1.1fr) minmax(62px, .85fr);
+    min-width: 367px;
+  }
+
   .repository-health-column-full {
     display: none;
   }
@@ -364,7 +390,7 @@
   }
 
   .repository-health-repo {
-    max-width: 132px;
+    max-inline-size: min(100%, 132px);
   }
 
   .repository-health-load {

@@ -84,6 +84,29 @@ describe('Repository health dashboard', () => {
     expect(markup).toContain('aria-label="Top alerts"')
   })
 
+  it('keeps sortable column headings separate from the keyboard-focusable repository rows', () => {
+    const markup = renderDashboard()
+    const table = markup.match(/<table\b[^>]*>.*?<\/table>/s)?.[0] ?? ''
+    const headings = table.match(/<thead\b[^>]*>.*?<\/thead>/s)?.[0] ?? ''
+    const rows = table.match(/<tbody\b[^>]*>.*?<\/tbody>/s)?.[0] ?? ''
+
+    expect(table).toContain('aria-labelledby="repository-comparison-title"')
+    expect(headings).toContain('role="rowgroup"')
+    expect(headings).toContain('role="columnheader"')
+    expect(headings).toContain('scope="col"')
+    expect(headings).toContain('aria-sort="descending"')
+    for (const label of ['Open issues', 'Open PRs', 'Top alerts']) {
+      expect(headings).toMatch(new RegExp(`<button[^>]*aria-label="${label}"`))
+    }
+
+    expect(rows).toContain('role="rowgroup"')
+    expect(rows).toContain('aria-label="Repository comparison rows"')
+    expect(rows).toContain('role="rowheader"')
+    expect(rows).toMatch(/^<tbody\b[^>]*tabindex="0"/)
+    expect(rows).toMatch(/<th[^>]*scope="row"[^>]*><button[^>]*aria-label="team\/core"/)
+    expect(rows).not.toContain('aria-sort')
+  })
+
   it('distinguishes partial or disabled alert coverage from a known zero', () => {
     const markup = renderDashboard({
       items: [item('team/docs', 'alert')],

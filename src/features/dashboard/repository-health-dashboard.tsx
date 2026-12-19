@@ -62,6 +62,7 @@ function SortColumn({ column, label, shortLabel, sort, onSort }: SortColumnProps
   const Icon = active ? arrow : ChevronsUpDown
   return (
     <th
+      role='columnheader'
       scope='col'
       aria-sort={active ? order : undefined}
     >
@@ -364,10 +365,14 @@ export function RepositoryHealthDashboard({
                 aria-label='Repository comparison table'
                 tabIndex={0}
               >
-                <table aria-labelledby='repository-comparison-title'>
-                  <thead>
-                    <tr>
+                <table
+                  role='table'
+                  aria-labelledby='repository-comparison-title'
+                >
+                  <thead role='rowgroup'>
+                    <tr role='row'>
                       <th
+                        role='columnheader'
                         scope='col'
                         aria-sort={sort.key === 'name' ? 'ascending' : undefined}
                       >Repository</th>
@@ -392,6 +397,7 @@ export function RepositoryHealthDashboard({
                         onSort={selectColumn}
                       />
                       <th
+                        role='columnheader'
                         scope='col'
                         aria-label='30-day activity'
                       >
@@ -403,7 +409,12 @@ export function RepositoryHealthDashboard({
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody
+                    className='overflow-y-auto'
+                    role='rowgroup'
+                    aria-label='Repository comparison rows'
+                    tabIndex={0}
+                  >
                     {rows.map(row => {
                       const { fullName } = row.repository
                       const [owner, name] = fullName.split('/')
@@ -414,6 +425,7 @@ export function RepositoryHealthDashboard({
                       return (
                         <tr
                           key={fullName}
+                          role='row'
                           data-selected={pressed}
                           onClick={event => {
                             const button = event.currentTarget.querySelector<HTMLButtonElement>('.repository-health-repo')
@@ -422,7 +434,10 @@ export function RepositoryHealthDashboard({
                             setSelectedRepository(pressed ? null : fullName)
                           }}
                         >
-                          <th scope='row'>
+                          <th
+                            role='rowheader'
+                            scope='row'
+                          >
                             <button
                               type='button'
                               className='repository-health-repo'
@@ -433,17 +448,17 @@ export function RepositoryHealthDashboard({
                               <span><small>{owner}</small>{name ?? owner}</span>
                             </button>
                           </th>
-                          <td><MetricBar
+                          <td role='cell'><MetricBar
                             count={row.openIssues}
                             max={maxIssues}
                             kind='issue'
                           /></td>
-                          <td><MetricBar
+                          <td role='cell'><MetricBar
                             count={row.openPulls}
                             max={maxPulls}
                             kind='pull'
                           /></td>
-                          <td>
+                          <td role='cell'>
                             {topAlert && count !== '—'
                               ? <span
                                 className='repository-health-severity'
@@ -452,7 +467,7 @@ export function RepositoryHealthDashboard({
                               : <span className='repository-health-note'>{count}</span>}
                             {status !== 'available' && <small className='repository-health-alert-note'>{alertNotes[status]}</small>}
                           </td>
-                          <td><Trend activity={row.activity} /></td>
+                          <td role='cell'><Trend activity={row.activity} /></td>
                         </tr>
                       )
                     })}
