@@ -1,0 +1,28 @@
+.pack-discussion-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-conversation-detail] :is(.pack-detail-rows > li, .pack-attachment > :is(img, video)) {
+    animation: pack-detail-row-enter 150ms ease-out;
+  }
+
+  [data-conversation-detail] :is(.pack-detail-block, .pack-markdown details[open] > :not(summary)) {
+    animation: pack-detail-block-enter 175ms ease-out;
+  }
+
+  [data-conversation-detail] .pack-detail-chevron {
+    transition: rotate 150ms ease-out;
+  }
+}
+
+@keyframes pack-detail-row-enter {
+  from { opacity: 0.7; }
+}
+
+@keyframes pack-detail-block-enter {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}

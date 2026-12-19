@@ -1,13 +1,14 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { ExternalLink, Layers2, LayoutDashboard, RefreshCw, X } from 'lucide-react'
 
-import type { Repository } from '@/lib/bindings'
+import type { ConversationReference, LinkedConversation } from '@/features/detail/linked-conversation'
+import type { FeedItem } from '@/features/overview/feed-items'
+import type { LinkedPullRequest, Repository } from '@/lib/bindings'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ItemDetail } from '@/features/detail/item-detail'
-import { usePullDiscussion } from '@/features/detail/use-pull-discussion'
+import { findLinkedConversation, linkedConversationItem } from '@/features/detail/linked-conversation'
 import { Overview } from '@/features/overview/overview'
 import { useActivityItems } from '@/features/overview/use-activity-items'
 import { scopedAlertStatuses } from '@/features/repositories/alert-status'
@@ -18,8 +19,10 @@ import { RepositoryMark } from '@/features/repositories/repository-mark'
 import { RepositoryPicker } from '@/features/repositories/repository-picker'
 import { activityRepositoriesForView, viewAfterRepositoryRemoval } from '@/features/repositories/repository-scope'
 import { describeSync, SyncStatus } from '@/features/repositories/sync-status'
+import { useVisibleIssueLinks } from '@/features/repositories/use-visible-issue-links'
 import { useWorkspace } from '@/features/repositories/use-workspace'
 import { WorkspaceEmpty } from '@/features/repositories/workspace-empty'
+import { WorkspaceItemDetail } from '@/features/repositories/workspace-item-detail'
 import { WorkspaceLoadingScreen } from '@/features/repositories/workspace-loading-screen'
 import { WorkspaceSidebar } from '@/features/repositories/workspace-sidebar'
 import { cn } from '@/lib/utils'
@@ -29,8 +32,15 @@ export function App() {
   const [active, setActive] = useState<string | null>(null)
   const [dashboardSelection, setDashboardSelection] = useState(0)
   const workspace = useWorkspace(active)
+  const { repositories, sync: syncRepositories } = workspace
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
-  const detailOrigin = useRef<HTMLButtonElement>(null)
+  const [linkedSelection, setLinkedSelection] = useState<{
+    target: LinkedConversation
+    placeholder?: FeedItem
+  } | null>(null)
+
+  const detailOrigin = useRef<HTMLElement>(null)
+  const drawerTitleId = useId()
   const [detailClosing, setDetailClosing] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerAddError, setPickerAddError] = useState<string | null>(null)
@@ -83,27 +93,29 @@ export function App() {
     syncAction = `Sync repositories for ${active}`
   }
 
+  const issueLinks = useVisibleIssueLinks(workspace.repositories)
+  const linkedSnapshot = linkedSelection && workspace.repositories.find(snapshot =>
+    snapshot.repository.id === linkedSelection.target.repositoryId
+    && snapshot.repository.fullName === linkedSelection.target.repo)
+
+  const cachedLinkedItem = linkedSelection && linkedSnapshot
+    ? linkedConversationItem(linkedSelection.target, [linkedSnapshot])
+    : undefined
+
   const selected = items.find(item => item.id === selectedItemId)
+  const linkedItem = cachedLinkedItem ?? (linkedSnapshot ? linkedSelection?.placeholder : undefined)
+  const linkedItemPending = Boolean(linkedSelection?.placeholder && linkedItem && !cachedLinkedItem)
+  const drawerItem = linkedItem ?? (active === null ? selected : undefined)
   if (selectedItemId !== null && !selected) {
     setSelectedItemId(null)
-    setDetailClosing(false)
   }
 
-  const selectedSnapshot = visible.find(snapshot => snapshot.repository.fullName === selected?.repo)
-  const isPull = selected?.kind === 'pull'
-  const pullDiscussion = usePullDiscussion(
-    isPull ? selected.repo : null, isPull ? selected.number : null, workspace.repositories, workspace.refreshPullDiscussion
-  )
+  if (linkedSelection && !linkedItem) {
+    setLinkedSelection(null)
+  }
 
-  const comments = selected?.kind === 'issue' || isPull
-    ? selectedSnapshot?.comments.filter(comment => comment.issueNumber === selected.number) ?? []
-    : []
-
-  let commentsError = isPull ? undefined : selectedSnapshot?.commentsStatus.error ?? undefined
-  if (pullDiscussion?.status === 'unavailable') {
-    commentsError = 'Could not refresh the pull request discussion.'
-  } else if (pullDiscussion?.status === 'partial') {
-    commentsError = 'Some discussion entries could not be refreshed.'
+  if (!drawerItem && detailClosing) {
+    setDetailClosing(false)
   }
 
   const viewSyncing = scope.some(snapshot => workspace.syncing.includes(snapshot.repository.fullName))
@@ -133,7 +145,9 @@ export function App() {
 
   function select(name: string | null) {
     setActive(name)
-    finishDetailClose()
+    setSelectedItemId(null)
+    setLinkedSelection(null)
+    setDetailClosing(false)
     if (name === null) {
       setDashboardSelection(count => count + 1)
     }
@@ -146,21 +160,100 @@ export function App() {
   }
 
   function closeDetail() {
-    if (active === null && selectedItemId !== null) {
+    if (drawerItem) {
       setDetailClosing(true)
     } else {
-      finishDetailClose()
+      setSelectedItemId(null)
     }
   }
 
   function finishDetailClose() {
     setDetailClosing(false)
-    setSelectedItemId(null)
+    if (active === null) {
+      setSelectedItemId(null)
+    }
+
+    setLinkedSelection(null)
   }
 
   function openRepository(url: string) {
     setOpenError(null)
     void workspaceClient.open(url).catch(reason => setOpenError(errorMessage(reason)))
+  }
+
+  const presentLinkedConversation = useCallback((
+    url: string, origin?: HTMLElement, reference?: ConversationReference, link?: LinkedPullRequest
+  ) => {
+    const target = findLinkedConversation(url, repositories, reference)
+    if (!target) {
+      return false
+    }
+
+    const item = linkedConversationItem(target, repositories)
+    let placeholder: FeedItem | undefined
+    if (!item && target.kind === 'pull' && link?.number === target.number) {
+      placeholder = {
+        id: `${target.repo}:pull:${target.number}`,
+        repositoryId: target.repositoryId,
+        repo: target.repo,
+        kind: 'pull',
+        number: target.number,
+        title: link.title,
+        url,
+        body: null,
+        author: null,
+        labels: [],
+        state: link.draft ? 'draft' : link.state.toLowerCase(),
+        createdAt: '',
+        updatedAt: '',
+        tag: null,
+        severity: null
+      }
+    }
+
+    const destination = item ?? placeholder
+    if (!destination) {
+      return false
+    }
+
+    const currentItem = drawerItem ?? selected
+    if (currentItem?.id === destination.id) {
+      return true
+    }
+
+    if (!drawerItem && origin) {
+      detailOrigin.current = origin
+    }
+
+    setDetailClosing(false)
+    setLinkedSelection({
+      target,
+      placeholder
+    })
+
+    if (placeholder && navigator.onLine) {
+      syncRepositories([target.repo])
+    }
+
+    return true
+  }, [drawerItem, selected, repositories, syncRepositories])
+
+  const openMarkdownConversation = useCallback((url: string, reference?: ConversationReference, origin?: HTMLElement) =>
+    presentLinkedConversation(url, origin, reference), [presentLinkedConversation])
+
+  async function openRelatedUrl(url: string, origin?: HTMLElement, link?: LinkedPullRequest) {
+    if (!presentLinkedConversation(url, origin, undefined, link)) {
+      await workspaceClient.open(url)
+    }
+  }
+
+  async function openLinkedPullRequest(link: LinkedPullRequest, origin: HTMLButtonElement) {
+    setOpenError(null)
+    try {
+      await openRelatedUrl(link.url, origin, link)
+    } catch (reason) {
+      setOpenError(errorMessage(reason))
+    }
   }
 
   return (
@@ -280,7 +373,8 @@ export function App() {
               closing={detailClosing}
               onClose={closeDetail}
               onCloseComplete={finishDetailClose}
-              detailTitleId='item-detail-title'
+              detailTitleId={drawerTitleId}
+              drawerItemId={drawerItem?.id}
               returnFocus={() => detailOrigin.current?.isConnected ? detailOrigin.current : null}
               preferredWidth={workspace.preferences.detailWidth}
               onResize={width => {
@@ -296,6 +390,7 @@ export function App() {
                   dashboardRepositories={dashboardRepositories}
                   dashboardSelection={dashboardSelection}
                   selectedItemId={selected?.id ?? null}
+                  linkedDrawerOpen={Boolean(linkedItem)}
                   currentLogin={workspace.githubIdentity.login}
                   currentLoginStatus={workspace.githubIdentity.status}
                   participantStatus={workspace.participantStatus(visible)}
@@ -305,28 +400,40 @@ export function App() {
                   onSelect={(id, origin) => {
                     detailOrigin.current = origin
                     setDetailClosing(false)
+                    setLinkedSelection(null)
                     setSelectedItemId(id)
                   }}
                   onVisiblePullChecks={workspace.requestVisiblePullChecks}
+                  onVisibleIssueMetadata={issueLinks.requestVisibleIssueMetadata}
+                  issueLinks={issueLinks.issueLinks}
+                  onOpenLinkedPullRequest={openLinkedPullRequest}
                   loadingPullChecks={workspace.loadingPullChecks}
                 />
               )}
               detail={selected && (
-                <ItemDetail
+                <WorkspaceItemDetail
                   key={selected.id}
                   item={selected}
+                  workspace={workspace}
                   modal={active === null}
-                  comments={comments}
-                  reviews={pullDiscussion?.reviews}
-                  commentsLoading={isPull && selected.number !== null && (!pullDiscussion || pullDiscussion.status === 'loading')}
-                  commentsError={commentsError}
-                  canComment={selected.kind === 'issue'}
-                  onPostComment={async body => {
-                    if (selected.number !== null) {
-                      await workspace.comment(selected.repo, selected.number, body)
-                    }
-                  }}
-                  onOpenGitHub={() => workspaceClient.open(selected.url)}
+                  detailTitleId={active === null ? drawerTitleId : undefined}
+                  publishIssueDetails={issueLinks.publishIssueDetails}
+                  onOpenRelatedUrl={openRelatedUrl}
+                  onOpenMarkdownConversation={openMarkdownConversation}
+                  onClose={closeDetail}
+                />
+              )}
+              linkedDetail={linkedItem && (
+                <WorkspaceItemDetail
+                  key={linkedItem.id}
+                  item={linkedItem}
+                  workspace={workspace}
+                  modal
+                  detailTitleId={drawerTitleId}
+                  pending={linkedItemPending}
+                  publishIssueDetails={issueLinks.publishIssueDetails}
+                  onOpenRelatedUrl={openRelatedUrl}
+                  onOpenMarkdownConversation={openMarkdownConversation}
                   onClose={closeDetail}
                 />
               )}

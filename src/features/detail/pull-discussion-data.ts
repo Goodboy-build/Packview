@@ -1,4 +1,4 @@
-import type { IssueComment, PullReviewEntry } from '@/lib/bindings'
+import type { DiscussionMarker, IssueComment, PullReviewEntry } from '@/lib/bindings'
 
 import { mergeDiscussionComments } from '@/features/repositories/pull-discussion-comments'
 
@@ -27,4 +27,34 @@ export function reviewLabel(state: string | null) {
     case 'DISMISSED': return 'Dismissed review'
     default: return 'Review'
   }
+}
+
+const minimizedReasons = new Map([
+  ['ABUSE', 'Abuse'],
+  ['DUPLICATE', 'Duplicate'],
+  ['LOW_QUALITY', 'Low quality'],
+  ['OFF_TOPIC', 'Off-topic'],
+  ['OUTDATED', 'Outdated'],
+  ['RESOLVED', 'Resolved'],
+  ['SPAM', 'Spam']
+])
+
+export function discussionReason(entry: ReturnType<typeof discussionTimeline>[number], marker?: DiscussionMarker) {
+  if (entry.kind === 'review' && entry.state?.toUpperCase() === 'DISMISSED') {
+    return reviewLabel(entry.state)
+  }
+
+  if (marker?.minimizedReason != null) {
+    return minimizedReasons.get(marker.minimizedReason.toUpperCase().replaceAll('-', '_')) ?? 'Hidden'
+  }
+
+  if (marker?.isResolved) {
+    return 'Resolved'
+  }
+
+  if (marker?.isOutdated) {
+    return 'Outdated'
+  }
+
+  return marker?.isCollapsed ? 'Collapsed' : undefined
 }
