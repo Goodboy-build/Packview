@@ -1,0 +1,18 @@
+name: Suggest an improvement
+description: Tell us where Packview could help with your workflow.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe your workflow using sample repository data.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make this easier?
+      description: Describe what you would expect Packview to do.
+    validations:
+      required: true

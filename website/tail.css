@@ -1,0 +1,34 @@
+.pack-tails { position: absolute; inset: 0; pointer-events: none; }
+
+.pack-tail {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pack-tail.is-wagging {
+    animation: pack-tail-reveal 1.65s linear both;
+  }
+
+  .pack-tail.is-wagging .pack-tail-fur {
+    transform-box: fill-box;
+    transform-origin: var(--tail-root);
+    animation: pack-tail-wag 1.65s ease-in-out;
+  }
+
+  @keyframes pack-tail-reveal {
+    0%, 100% { opacity: 0; }
+    5%, 95% { opacity: 1; }
+  }
+
+  @keyframes pack-tail-wag {
+    0%, 100% { transform: rotate(0deg); }
+    15% { transform: rotate(calc(var(--tail-angle) * -1)); }
+    32% { transform: rotate(calc(var(--tail-angle) * 0.87)); }
+    49% { transform: rotate(calc(var(--tail-angle) * -0.65)); }
+    67% { transform: rotate(calc(var(--tail-angle) * 0.43)); }
+    84% { transform: rotate(calc(var(--tail-angle) * -0.22)); }
+  }
+}

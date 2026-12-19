@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Packview</title>
+  <defs>
+    <linearGradient id="pv-icon-gold" x2="5%" y2="100%">
+      <stop stop-color="#ffe190"/>
+      <stop offset=".5" stop-color="#ffb452"/>
+      <stop offset="1" stop-color="#f38732"/>
+    </linearGradient>
+    <linearGradient id="pv-icon-ink" x1="35%" x2="50%" y2="100%">
+      <stop stop-color="#254663"/>
+      <stop offset=".5" stop-color="#102337"/>
+      <stop offset="1" stop-color="#05121d"/>
+    </linearGradient>
+    <linearGradient id="pv-icon-rim" x2="30%" y2="80%">
+      <stop stop-color="#fff" stop-opacity=".85"/>
+      <stop offset=".7" stop-color="#fff" stop-opacity=".32"/>
+    </linearGradient>
+    <filter id="pv-icon-shadow" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dy="9"/>
+      <feGaussianBlur stdDeviation="8"/>
+      <feComponentTransfer result="shade">
+        <feFuncA type="linear" slope=".35"/>
+      </feComponentTransfer>
+      <feOffset in="SourceAlpha" dy="2.7" result="shift"/>
+      <feComposite in="SourceAlpha" in2="shift" operator="out" result="edge"/>
+      <feFlood flood-color="#fff" flood-opacity=".32"/>
+      <feComposite in2="edge" operator="in" result="highlight"/>
+      <feMerge>
+        <feMergeNode in="shade"/>
+        <feMergeNode in="SourceGraphic"/>
+        <feMergeNode in="highlight"/>
+      </feMerge>
+    </filter>
+    <filter id="pv-icon-base" x="-10%" y="-10%" width="120%" height="125%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dy="6"/>
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feFlood flood-color="#020c1c" flood-opacity=".3"/>
+      <feComposite in2="blur" operator="in"/>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <path id="pv-icon-shape" d="M256 50C181 50 142 50 119 60C90 72 72 90 60 119C50 142 50 181 50 256S50 370 60 393C72 422 90 440 119 452C142 462 181 462 256 462S370 462 393 452C422 440 440 422 452 393C462 370 462 331 462 256S462 142 452 119C440 90 422 72 393 60C370 50 331 50 256 50Z"/>
+    <clipPath id="pv-icon-clip">
+      <use href="#pv-icon-shape"/>
+    </clipPath>
+  </defs>
+  <use href="#pv-icon-shape" fill="url(#pv-icon-gold)" filter="url(#pv-icon-base)"/>
+  <use href="#pv-icon-shape" stroke="url(#pv-icon-rim)" stroke-width="5" fill="none" clip-path="url(#pv-icon-clip)"/>
+  <g filter="url(#pv-icon-shadow)">
+    <g transform="translate(256 256) scale(5.7) translate(-731.8 -274.2)" fill="url(#pv-icon-ink)">
+      <ellipse cx="715" cy="262.3" rx="5.8" ry="8.3" transform="rotate(10 715 262.3)"/>
+      <ellipse cx="731.8" cy="256.1" rx="6.4" ry="9.3" transform="rotate(20 731.8 256.1)"/>
+      <ellipse cx="746.4" cy="264.4" rx="6.2" ry="9.5" transform="rotate(37 746.4 264.4)"/>
+      <ellipse cx="750.4" cy="282.5" rx="5.7" ry="8.1" transform="rotate(48 750.4 282.5)"/>
+      <path d="M708 281C710.6 276.4 716.4 277.6 721 273.8C728.3 267.6 736.5 270.4 736.8 279.7C736.9 286 742.6 294 738.6 299.2C733.1 306.4 726.7 297.3 721.9 294.9C716.4 292.1 702.8 291.7 708 281Z"/>
+    </g>
+  </g>
+</svg>

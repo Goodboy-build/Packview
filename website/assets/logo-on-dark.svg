@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="158 244 607 102">
+  <title>Packview</title>
+  <defs>
+    <linearGradient id="pv-logo-on-dark-gold" x2="5%" y2="100%">
+      <stop stop-color="#ffe190"/>
+      <stop offset=".5" stop-color="#ffb452"/>
+      <stop offset="1" stop-color="#f38732"/>
+    </linearGradient>
+    <filter id="pv-logo-on-dark-shadow" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dy="1.1"/>
+      <feGaussianBlur stdDeviation="1"/>
+      <feComponentTransfer result="shade">
+        <feFuncA type="linear" slope=".6"/>
+      </feComponentTransfer>
+      <feOffset in="SourceAlpha" dy=".34" result="shift"/>
+      <feComposite in="SourceAlpha" in2="shift" operator="out" result="edge"/>
+      <feFlood flood-color="#fff" flood-opacity=".58"/>
+      <feComposite in2="edge" operator="in" result="highlight"/>
+      <feMerge>
+        <feMergeNode in="shade"/>
+        <feMergeNode in="SourceGraphic"/>
+        <feMergeNode in="highlight"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <g fill="#fff">
+    <path d="M158.5 276.5H206Q231 276.5 231 299.8Q231 323 206 323H179V344H163.5V308.3H206Q215.3 308.3 215.3 299.8Q215.3 291.4 206 291.4H166Z"/>
+    <path d="M225.2 344L254.2 283.8Q257.9 276 266.6 276Q275 276 278.6 283.8L308 344H254.2L261 329.2H284L266.6 292.5L243.1 344Z"/>
+    <path d="M374 276.5L369.4 291.5H342Q325 291.5 325 309V311Q325 329 342 329H372.2V344H342Q309 344 309 311V309Q309 276.5 342 276.5Z"/>
+    <path d="M381.8 276.5H397.5V302.8H405.7L429 276.5H449.3L418.8 309.7L450.3 344H429L405 317.5H397.5V344H381.8Z"/>
+    <path transform="translate(4 0)" d="M448.8 276.5H466.7L489.2 326.3L511 276.5H528.8L501.1 336.4Q497.4 344.5 489.2 344.5Q480.9 344.5 477 336.4Z"/>
+    <path transform="translate(4 0)" d="M534 276.5H550V344H534Z"/>
+    <path transform="translate(4 0)" d="M561.8 276.5H623L617 291.5H561.8ZM561.8 302.8H617V317.3H577.2V323Q577.2 329.2 583.6 329.2H621.6V344H582Q561.8 344 561.8 324Z"/>
+    <path transform="translate(4 0)" d="M625.4 276.5H642.5L656.6 323L667.4 284Q669.6 276 678.4 276Q687.1 276 689.3 284L700.3 323L706.5 303.2Q707.7 299.7 711.3 300.6L718.2 303.2Q722.5 305 720.8 309.2L710.8 336Q708 344.5 699.7 344.5Q691.4 344.5 688.7 336L678.5 301.4L667.4 336.2Q664.5 344.5 656.3 344.5Q647.8 344.5 645.4 336.4Z"/>
+  </g>
+  <g filter="url(#pv-logo-on-dark-shadow)">
+    <g transform="translate(4 0)" fill="url(#pv-logo-on-dark-gold)">
+      <ellipse cx="715" cy="262.3" rx="5.8" ry="8.3" transform="rotate(10 715 262.3)"/>
+      <ellipse cx="731.8" cy="256.1" rx="6.4" ry="9.3" transform="rotate(20 731.8 256.1)"/>
+      <ellipse cx="746.4" cy="264.4" rx="6.2" ry="9.5" transform="rotate(37 746.4 264.4)"/>
+      <ellipse cx="750.4" cy="282.5" rx="5.7" ry="8.1" transform="rotate(48 750.4 282.5)"/>
+      <path d="M708 281C710.6 276.4 716.4 277.6 721 273.8C728.3 267.6 736.5 270.4 736.8 279.7C736.9 286 742.6 294 738.6 299.2C733.1 306.4 726.7 297.3 721.9 294.9C716.4 292.1 702.8 291.7 708 281Z"/>
+    </g>
+  </g>
+</svg>
