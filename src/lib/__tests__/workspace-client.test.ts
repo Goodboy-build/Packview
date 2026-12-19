@@ -74,3 +74,36 @@ describe('pull request discussion IPC', () => {
     })
   })
 })
+
+describe('pull request closing issues IPC', () => {
+  it('loads the cached links and refreshes the same PR on demand', async () => {
+    vi.mocked(invoke).mockClear().mockResolvedValueOnce(null).mockResolvedValueOnce([])
+
+    await expect(workspaceClient.loadPullClosingIssues('pack/repo', 42)).resolves.toBeNull()
+    await expect(workspaceClient.refreshPullClosingIssues('pack/repo', 42)).resolves.toEqual([])
+    const target = {
+      fullName: 'pack/repo',
+      number: 42
+    }
+
+    expect(invoke).toHaveBeenNthCalledWith(1, 'load_pull_closing_issues', target)
+    expect(invoke).toHaveBeenNthCalledWith(2, 'refresh_pull_closing_issues', target)
+  })
+})
+
+describe('discussion marker IPC', () => {
+  it('distinguishes an uncached issue from a refreshed discussion with no markers', async () => {
+    vi.mocked(invoke).mockClear().mockResolvedValueOnce(null).mockResolvedValueOnce([])
+
+    await expect(workspaceClient.loadDiscussionMarkers('pack/repo', 42, false)).resolves.toBeNull()
+    await expect(workspaceClient.refreshDiscussionMarkers('pack/repo', 42, false)).resolves.toEqual([])
+    const target = {
+      fullName: 'pack/repo',
+      number: 42,
+      pull: false
+    }
+
+    expect(invoke).toHaveBeenNthCalledWith(1, 'load_discussion_markers', target)
+    expect(invoke).toHaveBeenNthCalledWith(2, 'refresh_discussion_markers', target)
+  })
+})

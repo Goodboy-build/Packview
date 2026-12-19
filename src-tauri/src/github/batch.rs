@@ -24,6 +24,8 @@ pub(crate) enum ProbeOutcome {
     Verified {
         issues: Option<Activity>,
         pulls: Option<Activity>,
+        owner_type: Option<String>,
+        pinned_issues: Option<Vec<u64>>,
     },
     Mismatch,
 }
@@ -77,7 +79,8 @@ fn build_query(repositories: &[Repository]) -> Result<(String, Value), String> {
         writeln!(
             fields,
             "r{index}: repository(owner: ${owner_var}, name: ${name_var}) {{
-                fullDatabaseId nameWithOwner
+                fullDatabaseId nameWithOwner owner {{ __typename }}
+                pinnedIssues(first: 10) {{ totalCount nodes {{ issue {{ number }} }} pageInfo {{ hasNextPage }} }}
                 issues(first: 1, states: [OPEN, CLOSED], orderBy: {{field: UPDATED_AT, direction: DESC}}) {{
                     totalCount nodes {{ updatedAt }}
                 }}
@@ -119,7 +122,7 @@ impl Response {
                 return Err(UNAVAILABLE.into());
             }
             match fields.first().and_then(Value::as_str) {
-                Some(field @ ("issues" | "pullRequests")) => {
+                Some(field @ ("issues" | "pullRequests" | "owner" | "pinnedIssues")) => {
                     if let Some(repository) = data.get_mut(alias).and_then(Value::as_object_mut) {
                         repository.remove(field);
                     }
@@ -143,6 +146,12 @@ impl Response {
                     ProbeOutcome::Verified {
                         issues: activity(actual.get("issues")),
                         pulls: activity(actual.get("pullRequests")),
+                        owner_type: actual
+                            .get("owner")
+                            .and_then(|owner| owner.get("__typename"))
+                            .and_then(Value::as_str)
+                            .and_then(super::response::owner_type),
+                        pinned_issues: actual.get("pinnedIssues").and_then(pinned_issues),
                     }
                 } else {
                     ProbeOutcome::Mismatch
@@ -155,6 +164,23 @@ impl Response {
             })
             .collect())
     }
+}
+
+fn pinned_issues(value: &Value) -> Option<Vec<u64>> {
+    let count = value.get("totalCount")?.as_u64()?;
+    let nodes = value.get("nodes")?.as_array()?;
+    if nodes.len() as u64 != count || value.get("pageInfo")?.get("hasNextPage")?.as_bool()? {
+        return None;
+    }
+    nodes
+        .iter()
+        .map(|node| {
+            node.get("issue")?
+                .get("number")?
+                .as_u64()
+                .filter(|number| *number > 0)
+        })
+        .collect()
 }
 
 fn activity(value: Option<&Value>) -> Option<Activity> {
@@ -217,6 +243,7 @@ mod tests {
             "r0": {
                 "fullDatabaseId":"3000000000",
                 "nameWithOwner":"acme/one",
+                "owner":{"__typename":"Organization"},
                 "issues":{"totalCount":0,"nodes":[]},
                 "pullRequests":{"totalCount":4,"nodes":[{"updatedAt":time}]}
             },
@@ -228,10 +255,13 @@ mod tests {
         let ProbeOutcome::Verified {
             issues: Some(issues),
             pulls: Some(pulls),
+            owner_type,
+            ..
         } = &results[0].outcome
         else {
             panic!("expected verified activity");
         };
+        assert_eq!(owner_type.as_deref(), Some("Organization"));
         assert_eq!((issues.count, issues.updated_at.as_deref()), (0, None));
         assert_eq!((pulls.count, pulls.updated_at.as_deref()), (4, Some(time)));
         assert!(matches!(results[1].outcome, ProbeOutcome::Mismatch));
@@ -260,7 +290,8 @@ mod tests {
             results[0].outcome,
             ProbeOutcome::Verified {
                 issues: None,
-                pulls: Some(_)
+                pulls: Some(_),
+                ..
             }
         ));
         assert!(activity(Some(&json!({"totalCount":1,"nodes":[]}))).is_none());

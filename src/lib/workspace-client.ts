@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
-import type { IssueComment, ParticipantDelta, PreferenceChange, PullDiscussion, PullRequestCheckUpdate, PullReviewEntry, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
+import type { ClosingIssue, DiscussionMarker, IssueComment, IssueLinkPatch, IssueRelationships, ParticipantDelta, PreferenceChange, PullDiscussion, PullRequestCheckUpdate, PullReviewEntry, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
 
 import { defaultWorkspacePreferences } from './workspace-preferences'
 
@@ -36,6 +36,48 @@ export const workspaceClient = {
       fullName,
       number,
       knownCommentIds
+    }),
+  loadDiscussionMarkers: (fullName: string, number: number, pull: boolean) =>
+    invoke<DiscussionMarker[] | null>('load_discussion_markers', {
+      fullName,
+      number,
+      pull
+    }),
+  refreshDiscussionMarkers: (fullName: string, number: number, pull: boolean) =>
+    invoke<DiscussionMarker[]>('refresh_discussion_markers', {
+      fullName,
+      number,
+      pull
+    }),
+  loadPullClosingIssues: (fullName: string, number: number) =>
+    invoke<ClosingIssue[] | null>('load_pull_closing_issues', {
+      fullName,
+      number
+    }),
+  refreshPullClosingIssues: (fullName: string, number: number) =>
+    invoke<ClosingIssue[]>('refresh_pull_closing_issues', {
+      fullName,
+      number
+    }),
+  loadIssueLinks: (fullName: string, numbers: number[]) =>
+    invoke<IssueLinkPatch[]>('load_issue_relationships_batch', {
+      fullName,
+      numbers
+    }),
+  refreshIssueLinks: (fullName: string, numbers: number[]) =>
+    invoke<IssueLinkPatch[]>('refresh_issue_relationships_batch', {
+      fullName,
+      numbers
+    }),
+  loadIssueDetails: (fullName: string, number: number) =>
+    invoke<IssueRelationships>('load_issue_details', {
+      fullName,
+      number
+    }),
+  refreshIssueDetails: (fullName: string, number: number) =>
+    invoke<IssueRelationships>('refresh_issue_details', {
+      fullName,
+      number
     }),
   remove: (fullName: string) => invoke<string | null>('remove_repository', { fullName }),
   comment: (fullName: string, number: number, body: string) =>

@@ -1,5 +1,6 @@
 use crate::models::{
-    Issue, IssueComment, PageValidator, ParticipantCandidate, ParticipantPatch, PreferenceChange,
+    ClosingIssue, DiscussionMarker, Issue, IssueComment, IssueLinkPatch, IssueRelationships,
+    LinkedPullRequest, PageValidator, ParticipantCandidate, ParticipantPatch, PreferenceChange,
     PullDiscussion, PullRequest, PullReviewEntry, Repository, RepositoryDelta, RepositorySnapshot,
     Workspace, WorkspacePreferences,
 };
@@ -176,6 +177,46 @@ impl SettingsStore {
         self.with_database(|connection| cache::save_comment(connection, repository, item))
     }
 
+    pub fn issue_details(
+        &self,
+        repository: &Repository,
+        number: u64,
+    ) -> Result<IssueRelationships, String> {
+        self.with_database(|connection| cache::issue_details(connection, repository, number))
+    }
+
+    pub fn issue_links(
+        &self,
+        repository: &Repository,
+        numbers: &[u64],
+    ) -> Result<Vec<IssueLinkPatch>, String> {
+        self.with_database(|connection| cache::issue_links(connection, repository, numbers))
+    }
+
+    pub fn save_issue_details(
+        &self,
+        repository: &Repository,
+        number: u64,
+        started_at: &str,
+        relationships: IssueRelationships,
+    ) -> Result<IssueRelationships, String> {
+        self.with_database(|connection| {
+            cache::save_issue_details(connection, repository, number, started_at, relationships)
+        })
+    }
+
+    pub fn save_issue_links(
+        &self,
+        repository: &Repository,
+        numbers: &[u64],
+        started_at: &str,
+        updates: HashMap<u64, Vec<LinkedPullRequest>>,
+    ) -> Result<Vec<IssueLinkPatch>, String> {
+        self.with_database(|connection| {
+            cache::save_issue_links(connection, repository, numbers, started_at, updates)
+        })
+    }
+
     pub fn discussion_comments(
         &self,
         repository: &Repository,
@@ -187,6 +228,52 @@ impl SettingsStore {
         }
         self.with_database(|connection| {
             cache::discussion_comments(connection, repository, number, known_ids)
+        })
+    }
+
+    pub fn closing_issues(
+        &self,
+        repository: &Repository,
+        number: u64,
+    ) -> Result<Option<Vec<ClosingIssue>>, String> {
+        self.with_database(|connection| cache::closing_issues(connection, repository, number))
+    }
+
+    pub fn save_closing_issues(
+        &self,
+        repository: &Repository,
+        number: u64,
+        started_at: String,
+        issues: Vec<ClosingIssue>,
+    ) -> Result<Vec<ClosingIssue>, String> {
+        self.with_database(|connection| {
+            cache::save_closing_issues(connection, repository, number, started_at, issues)
+        })
+    }
+
+    pub fn discussion_markers(
+        &self,
+        repository: &Repository,
+        number: u64,
+        pull: bool,
+    ) -> Result<Option<Vec<DiscussionMarker>>, String> {
+        self.with_database(|connection| {
+            cache::discussion_markers(connection, repository, number, pull)
+        })
+    }
+
+    pub fn save_discussion_markers(
+        &self,
+        repository: &Repository,
+        number: u64,
+        pull: bool,
+        started_at: String,
+        markers: Vec<DiscussionMarker>,
+    ) -> Result<Vec<DiscussionMarker>, String> {
+        self.with_database(|connection| {
+            cache::save_discussion_markers(
+                connection, repository, number, pull, started_at, markers,
+            )
         })
     }
 
@@ -261,6 +348,24 @@ impl SettingsStore {
             .into_iter()
             .find(|repo| repo.full_name.eq_ignore_ascii_case(full_name))
             .ok_or_else(|| format!("{full_name} is not in this workspace."))
+    }
+
+    pub fn save_owner_type(&self, repository: &Repository, owner_type: &str) -> Result<(), String> {
+        let _lock = self.config_lock.lock().map_err(|error| error.to_string())?;
+        let mut config = self.config()?;
+        let saved = config
+            .repositories
+            .iter_mut()
+            .find(|saved| {
+                saved.id == repository.id
+                    && saved.full_name.eq_ignore_ascii_case(&repository.full_name)
+            })
+            .ok_or_else(|| format!("{} is not in this workspace.", repository.full_name))?;
+        if saved.owner_type.as_deref() != Some(owner_type) {
+            saved.owner_type = Some(owner_type.to_owned());
+            self.save_config(&config)?;
+        }
+        Ok(())
     }
 
     pub fn add_repository(&self, repo: Repository) -> Result<RepositorySnapshot, String> {

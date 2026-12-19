@@ -1,4 +1,6 @@
-use crate::models::{Alert, Issue, IssueComment, Label, PullRequest, Release, Repository};
+use crate::models::{
+    Alert, Issue, IssueComment, IssueMilestone, Label, PullRequest, Release, Repository,
+};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -8,6 +10,17 @@ pub(super) struct ApiRepository {
     description: Option<String>,
     html_url: String,
     private: bool,
+    owner: Option<ApiOwner>,
+}
+
+#[derive(Deserialize)]
+struct ApiOwner {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+}
+
+pub(super) fn owner_type(kind: &str) -> Option<String> {
+    matches!(kind, "User" | "Organization").then(|| kind.to_owned())
 }
 
 impl From<ApiRepository> for Repository {
@@ -18,6 +31,11 @@ impl From<ApiRepository> for Repository {
             description: repo.description,
             url: repo.html_url,
             private: repo.private,
+            owner_type: repo
+                .owner
+                .and_then(|owner| owner.kind)
+                .as_deref()
+                .and_then(owner_type),
         }
     }
 }
@@ -50,6 +68,26 @@ struct Conversation {
     created_at: String,
     updated_at: String,
     closed_at: Option<String>,
+    milestone: Option<ApiMilestone>,
+}
+
+#[derive(Deserialize)]
+struct ApiMilestone {
+    title: String,
+    html_url: String,
+    state: String,
+    due_on: Option<String>,
+}
+
+impl From<ApiMilestone> for IssueMilestone {
+    fn from(milestone: ApiMilestone) -> Self {
+        Self {
+            title: milestone.title,
+            url: milestone.html_url,
+            state: milestone.state,
+            due_on: milestone.due_on,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -106,6 +144,7 @@ impl From<ApiIssue> for Issue {
             author_avatar_url,
             labels: issue.labels,
             assignees: logins(issue.assignees),
+            milestone: issue.milestone.map(Into::into),
             created_at: issue.created_at,
             updated_at: issue.updated_at,
             closed_at: issue.closed_at,

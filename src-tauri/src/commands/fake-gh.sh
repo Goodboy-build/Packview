@@ -22,10 +22,107 @@ case "$endpoint" in
         ;;
     graphql)
         input=$(/bin/cat)
+        id=1
+        if [ -f "$PATH/replaced" ]; then
+            id=2
+        fi
+        empty='{"totalCount":0,"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+        pins='{"totalCount":1,"nodes":[{"issue":{"number":3}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+        if [ -f "$PATH/unpinned" ]; then
+            pins="$empty"
+        fi
+        linked='{"totalCount":1,"nodes":[{"number":5,"title":"Patch","state":"OPEN","isDraft":false,"repository":{"nameWithOwner":"acme/demo"}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
         case "$input" in
             *databaseId:*reviewRequests*assignees*)
                 printf '%s\n' "$input" >> "$PATH/participant-requests"
                 echo '{"data":{"repository":{"databaseId":"1","nameWithOwner":"acme/demo","p0":{"number":5,"assignees":{"totalCount":1,"nodes":[{"login":"Second-Account"}],"pageInfo":{"hasNextPage":false,"endCursor":null}}},"p1":{"number":5,"reviewRequests":{"totalCount":1,"nodes":[{"requestedReviewer":{"__typename":"User","login":"Second-Account"}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}},"p2":{"number":3,"assignees":{"totalCount":1,"nodes":[{"login":"Second-Account"}],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}}'
+                exit
+                ;;
+            *isMinimized*)
+                printf '%s\n' "$input" >> "$PATH/discussion-marker-requests"
+                [ ! -f "$PATH/markers-offline" ] || exit 1
+                comments='{"totalCount":1,"nodes":[{"databaseId":"31","isMinimized":true,"minimizedReason":"off-topic"}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+                reviews='{"totalCount":1,"nodes":[{"databaseId":"31","isMinimized":true,"minimizedReason":null}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+                threads='{"totalCount":1,"nodes":[{"id":"thread-example","isResolved":true,"isOutdated":false,"isCollapsed":true,"comments":{"totalCount":1,"nodes":[{"databaseId":"31","isMinimized":false,"minimizedReason":null}],"pageInfo":{"hasNextPage":false,"endCursor":null}}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+                if [ -f "$PATH/markers-empty" ]; then
+                    comments="$empty"
+                    reviews="$empty"
+                    threads="$empty"
+                fi
+                errors=''
+                if [ -f "$PATH/markers-partial" ]; then
+                    errors=',"errors":[{"path":["repository","subject","comments"]}]'
+                fi
+                case "$input" in
+                    *pullRequest*)
+                        printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","subject":{"number":5,"comments":%s,"reviews":%s,"reviewThreads":%s}}}%s}\n' "$id" "$comments" "$reviews" "$threads" "$errors"
+                        ;;
+                    *)
+                        printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","subject":{"number":3,"comments":%s}}}%s}\n' "$id" "$comments" "$errors"
+                        ;;
+                esac
+                [ -z "$errors" ]
+                exit
+                ;;
+            *closingIssuesReferences*)
+                printf '%s\n' "$input" >> "$PATH/closing-issues-requests"
+                [ ! -f "$PATH/closing-issues-offline" ] || exit 1
+                closing='{"totalCount":1,"nodes":[{"number":27,"title":"Fix the service","state":"OPEN","repository":{"nameWithOwner":"acme/service"}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+                if [ -f "$PATH/closing-issues-empty" ]; then
+                    closing="$empty"
+                fi
+                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":5,"closingIssuesReferences":%s}}}}\n' "$id" "$closing"
+                exit
+                ;;
+            *projectItems*closedByPullRequestsReferences*|*closedByPullRequestsReferences*projectItems*)
+                printf '%s\n' "$input" >> "$PATH/issue-details-requests"
+                [ ! -f "$PATH/details-offline" ] || exit 1
+                projects='{"totalCount":1,"nodes":[{"project":{"title":"Roadmap","url":"https://github.com/orgs/acme/projects/1"},"status":{"name":"In Progress"}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+                milestone='{"title":"Next","url":"https://github.com/acme/demo/milestone/1","state":"OPEN","dueOn":null}'
+                mentions='{"totalCount":1,"nodes":[{"__typename":"CrossReferencedEvent","referencedAt":"2026-03-08T10:00:00Z","source":{"__typename":"PullRequest","number":17,"title":"Mentions this issue","state":"OPEN","isDraft":true,"repository":{"nameWithOwner":"acme/other","isPrivate":true}},"target":{"__typename":"Issue","number":3,"repository":{"nameWithOwner":"acme/demo"}}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+                errors=''
+                if [ -f "$PATH/no-project-access" ]; then
+                    projects='null'
+                    milestone='{"title":"Later","url":"https://github.com/acme/demo/milestone/2","state":"OPEN","dueOn":null}'
+                    errors=',"errors":[{"path":["repository","p7","projectItems"],"type":"FORBIDDEN"}]'
+                elif [ -f "$PATH/no-mentions-access" ]; then
+                    mentions='null'
+                    errors=',"errors":[{"path":["repository","p6","timelineItems"],"type":"FORBIDDEN"}]'
+                elif [ -f "$PATH/no-mentions" ]; then
+                    mentions="$empty"
+                fi
+                parent='{"number":25,"title":"Parent","state":"OPEN","updatedAt":"2026-03-07T10:00:00Z","repository":{"nameWithOwner":"acme/other","isPrivate":true}}'
+                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":3,"closedByPullRequestsReferences":%s},"p1":{"number":3,"milestone":%s},"p2":{"number":3,"parent":%s},"p3":{"number":3,"subIssues":%s},"p4":{"number":3,"blocking":%s},"p5":{"number":3,"blockedBy":%s},"p6":{"number":3,"timelineItems":%s},"p7":{"number":3,"projectItems":%s}}}%s}\n' "$id" "$linked" "$milestone" "$parent" "$empty" "$empty" "$empty" "$mentions" "$projects" "$errors"
+                if [ -n "$errors" ]; then
+                    exit 1
+                fi
+                exit
+                ;;
+            *databaseId:*closedByPullRequestsReferences*)
+                printf '%s\n' "$input" >> "$PATH/issue-links-requests"
+                case "$input" in
+                    *'p0: issue(number: 3)'*'p1: issue(number: 4)'*)
+                        printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":3,"closedByPullRequestsReferences":%s},"p1":{"number":4,"closedByPullRequestsReferences":%s}}}}\n' "$id" "$linked" "$empty"
+                        ;;
+                    *) exit 1 ;;
+                esac
+                exit
+                ;;
+            *databaseId:*pinnedIssues*)
+                printf '%s\n' "$input" >> "$PATH/pin-requests"
+                [ ! -f "$PATH/fail-pins" ] || exit 1
+                if [ -f "$PATH/incomplete-pin-probe" ]; then
+                    case "$input" in
+                        *'"after0":"pin-next"'*)
+                            [ ! -f "$PATH/fail-pin-page" ] || exit 1
+                            pins='{"totalCount":2,"nodes":[{"issue":{"number":4}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+                            ;;
+                        *)
+                            pins='{"totalCount":2,"nodes":[{"issue":{"number":3}}],"pageInfo":{"hasNextPage":true,"endCursor":"pin-next"}}'
+                            ;;
+                    esac
+                fi
+                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","owner":{"__typename":"Organization"},"p0":%s}}}\n' "$id" "$pins"
                 exit
                 ;;
             *fullDatabaseId*totalCount*)
@@ -50,7 +147,10 @@ case "$endpoint" in
                     *'"name1":"other"'*) other=',"r1":{"fullDatabaseId":"7","nameWithOwner":"acme/other","issues":{"totalCount":0,"nodes":[]},"pullRequests":{"totalCount":0,"nodes":[]}}' ;;
                     *) other='' ;;
                 esac
-                printf '{"data":{"r0":{"fullDatabaseId":"%s","nameWithOwner":"acme/demo","issues":%s,"pullRequests":%s}%s}}\n' "$id" "$activity" "$activity" "$other"
+                if [ -f "$PATH/incomplete-pin-probe" ]; then
+                    pins='{"totalCount":2,"nodes":[{"issue":{"number":3}}],"pageInfo":{"hasNextPage":true}}'
+                fi
+                printf '{"data":{"r0":{"fullDatabaseId":"%s","nameWithOwner":"acme/demo","owner":{"__typename":"Organization"},"pinnedIssues":%s,"issues":%s,"pullRequests":%s}%s}}\n' "$id" "$pins" "$activity" "$activity" "$other"
                 exit
                 ;;
         esac
@@ -78,7 +178,7 @@ case "$endpoint" in
         if [ -f "$PATH/replaced" ]; then
             id=2
         fi
-        echo "{\"id\":$id,\"full_name\":\"acme/demo\",\"description\":null,\"html_url\":\"https://github.com/acme/demo\",\"private\":false}"
+        echo "{\"id\":$id,\"full_name\":\"acme/demo\",\"owner\":{\"type\":\"Organization\"},\"description\":null,\"html_url\":\"https://github.com/acme/demo\",\"private\":false}"
         ;;
     repos/acme/demo/issues\?*since=*)
         echo "$*" >> "$PATH/issue-delta-requests"

@@ -44,7 +44,7 @@ fn workspace_lifecycle_with_fake_cli() {
     };
 
     let directory = PathBuf::from(directory);
-    let request_count = |name| {
+    let request_count = |name: &str| {
         fs::read_to_string(directory.join(name))
             .map(|requests| requests.lines().count())
             .unwrap_or_default()
@@ -82,9 +82,18 @@ fn workspace_lifecycle_with_fake_cli() {
         Some("Second-Account")
     );
     let repo = github::get_repository("acme/demo").unwrap();
-    store.add_repository(repo.clone()).unwrap();
+    let mut legacy_repository = repo.clone();
+    legacy_repository.owner_type = None;
+    store.add_repository(legacy_repository).unwrap();
+    assert!(store.repository("acme/demo").unwrap().owner_type.is_none());
     let first = sync_demo().unwrap().snapshot;
     assert_eq!(first.issues[0].number, 3);
+    assert_eq!(first.repository.owner_type.as_deref(), Some("Organization"));
+    assert_eq!(
+        store.repository("acme/demo").unwrap().owner_type.as_deref(),
+        Some("Organization")
+    );
+    assert_eq!(first.pinned_issue_numbers.as_deref(), Some(&[3][..]));
     assert_eq!(first.pull_requests[0].number, 5);
     assert_eq!(first.releases[0].id, 20);
     assert!(first.alerts_status.last_synced_at.is_some());
@@ -130,11 +139,25 @@ fn workspace_lifecycle_with_fake_cli() {
     };
     store.add_repository(second_repo.clone()).unwrap();
     let identities = request_count("identity-requests");
+    fs::write(directory.join("unpinned"), "").unwrap();
     service.prepare(&[repo.clone(), second_repo.clone()]);
     assert_eq!(request_count("preflight-requests"), 1);
+    let pin_requests = request_count("pin-requests");
     let skipped = sync_demo().unwrap();
+    assert_eq!(request_count("pin-requests"), pin_requests);
     assert!(skipped.snapshot.issues.is_empty());
     assert!(skipped.snapshot.pull_requests.is_empty());
+    assert_eq!(
+        skipped.snapshot.pinned_issue_numbers.as_deref(),
+        Some(&[][..])
+    );
+    assert_eq!(
+        store.load_workspace().unwrap().repositories[0]
+            .pinned_issue_numbers
+            .as_deref(),
+        Some(&[][..])
+    );
+    fs::remove_file(directory.join("unpinned")).unwrap();
     assert_eq!(request_count("issue-delta-requests"), 0);
     assert_eq!(request_count("identity-requests"), identities);
     assert_eq!(request_count("preflight-requests"), 1);
@@ -190,6 +213,35 @@ fn workspace_lifecycle_with_fake_cli() {
         );
     }
     assert_eq!(request_count("alert-bodies"), 1);
+
+    fs::write(directory.join("fail-pins"), "").unwrap();
+    let failed_pins = sync_demo().unwrap();
+    assert_eq!(
+        failed_pins.snapshot.pinned_issue_numbers.as_deref(),
+        Some(&[3][..])
+    );
+    fs::remove_file(directory.join("fail-pins")).unwrap();
+
+    fs::write(directory.join("incomplete-pin-probe"), "").unwrap();
+    let pin_requests = request_count("pin-requests");
+    service.prepare(std::slice::from_ref(&repo));
+    let paginated_pins = sync_demo().unwrap();
+    assert_eq!(
+        paginated_pins.snapshot.pinned_issue_numbers.as_deref(),
+        Some(&[3, 4][..])
+    );
+    assert_eq!(request_count("pin-requests"), pin_requests + 2);
+
+    fs::write(directory.join("fail-pin-page"), "").unwrap();
+    service.prepare(std::slice::from_ref(&repo));
+    let failed_page = sync_demo().unwrap();
+    assert_eq!(request_count("pin-requests"), pin_requests + 4);
+    assert_eq!(
+        failed_page.snapshot.pinned_issue_numbers.as_deref(),
+        Some(&[3, 4][..])
+    );
+    fs::remove_file(directory.join("incomplete-pin-probe")).unwrap();
+    fs::remove_file(directory.join("fail-pin-page")).unwrap();
 
     fs::write(directory.join("fail-preflight"), "").unwrap();
     service.prepare(std::slice::from_ref(&repo));
@@ -504,6 +556,91 @@ fn workspace_lifecycle_with_fake_cli() {
         checkpoints.comments.validators
     );
 
+    verify_issue_metadata(&reopened, &directory, request_count);
+
+    assert_eq!(request_count("discussion-marker-requests"), 0);
+    assert!(cached_discussion_markers(&reopened, "acme/demo", 3, false)
+        .unwrap()
+        .is_none());
+    assert!(refresh_markers(&reopened, "acme/demo", 5, false).is_err());
+    assert!(refresh_markers(&reopened, "acme/untracked", 5, true).is_err());
+    assert_eq!(request_count("discussion-marker-requests"), 0);
+    let issue_markers = refresh_markers(&reopened, "ACME/Demo", 3, false).unwrap();
+    assert_eq!(issue_markers.len(), 1);
+    assert_eq!(issue_markers[0].id, "comment:31");
+    assert_eq!(
+        issue_markers[0].minimized_reason.as_deref(),
+        Some("off-topic")
+    );
+    let pr_markers = refresh_markers(&reopened, "acme/demo", 5, true).unwrap();
+    let review = pr_markers
+        .iter()
+        .find(|marker| marker.id == "review:31")
+        .unwrap();
+    assert_eq!(review.minimized_reason.as_deref(), Some("minimized"));
+    let reply = pr_markers
+        .iter()
+        .find(|marker| marker.id == "review-comment:31")
+        .unwrap();
+    assert_eq!(reply.is_resolved, Some(true));
+    assert_eq!(reply.is_collapsed, Some(true));
+    assert_eq!(request_count("discussion-marker-requests"), 2);
+
+    let marker_cache = SettingsStore::new(directory.join(".packview"));
+    for marker in ["markers-offline", "markers-partial"] {
+        fs::write(directory.join(marker), "").unwrap();
+        assert!(refresh_markers(&reopened, "acme/demo", 5, true).is_err());
+        assert_eq!(
+            cached_discussion_markers(&marker_cache, "acme/demo", 5, true)
+                .unwrap()
+                .as_ref(),
+            Some(&pr_markers)
+        );
+        fs::remove_file(directory.join(marker)).unwrap();
+    }
+    fs::write(directory.join("markers-empty"), "").unwrap();
+    assert!(refresh_markers(&reopened, "acme/demo", 5, true)
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        cached_discussion_markers(&marker_cache, "acme/demo", 5, true).unwrap(),
+        Some(Vec::new())
+    );
+    assert_eq!(
+        cached_discussion_markers(&marker_cache, "acme/demo", 3, false).unwrap(),
+        Some(issue_markers)
+    );
+    fs::remove_file(directory.join("markers-empty")).unwrap();
+
+    assert_eq!(request_count("closing-issues-requests"), 0);
+    assert!(cached_pull_closing_issues(&reopened, "acme/demo", 5)
+        .unwrap()
+        .is_none());
+    assert!(refresh_closing_issues(&reopened, "acme/demo", 3).is_err());
+    assert_eq!(request_count("closing-issues-requests"), 0);
+    let links = refresh_closing_issues(&reopened, "ACME/Demo", 5).unwrap();
+    assert_eq!(links[0].number, 27);
+    assert_eq!(links[0].repository, "acme/service");
+    assert_eq!(links[0].url, "https://github.com/acme/service/issues/27");
+    assert_eq!(request_count("closing-issues-requests"), 1);
+
+    fs::write(directory.join("closing-issues-offline"), "").unwrap();
+    assert!(refresh_closing_issues(&reopened, "acme/demo", 5).is_err());
+    let cold = SettingsStore::new(directory.join(".packview"));
+    assert_eq!(
+        cached_pull_closing_issues(&cold, "acme/demo", 5).unwrap(),
+        Some(links)
+    );
+    fs::remove_file(directory.join("closing-issues-offline")).unwrap();
+    fs::write(directory.join("closing-issues-empty"), "").unwrap();
+    assert!(refresh_closing_issues(&reopened, "acme/demo", 5)
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        cached_pull_closing_issues(&cold, "acme/demo", 5).unwrap(),
+        Some(Vec::new())
+    );
+
     fs::write(directory.join("replaced"), "").unwrap();
     service.prepare(std::slice::from_ref(&repo));
     let identities = request_count("identity-requests");
@@ -521,6 +658,16 @@ fn workspace_lifecycle_with_fake_cli() {
         .unwrap_err()
         .contains("different repository"));
     assert_eq!(request_count("discussion-comments"), discussions);
+    assert!(refresh_closing_issues(&reopened, "acme/demo", 5).is_err());
+    assert_eq!(
+        cached_pull_closing_issues(&reopened, "acme/demo", 5).unwrap(),
+        Some(Vec::new())
+    );
+    assert!(refresh_markers(&reopened, "acme/demo", 5, true).is_err());
+    assert_eq!(
+        cached_discussion_markers(&marker_cache, "acme/demo", 5, true).unwrap(),
+        Some(Vec::new())
+    );
     let foreign = refresh_checks(&reopened, "acme/demo", vec![5]).unwrap();
     assert!(matches!(foreign[0].checks.status, CheckStatus::Unavailable));
     assert_eq!(foreign[0].checks.jobs[0].name, "unit");
@@ -537,6 +684,101 @@ fn workspace_lifecycle_with_fake_cli() {
 
     reopened.remove_repository("acme/demo").unwrap();
     assert!(reopened.load_workspace().unwrap().repositories.is_empty());
+}
+
+#[cfg(unix)]
+fn verify_issue_metadata(
+    store: &SettingsStore,
+    directory: &std::path::Path,
+    request_count: impl Fn(&str) -> usize,
+) {
+    use crate::models::{IssueDetailSection, IssueMentionKind};
+    use std::fs;
+
+    let full_name = "acme/demo";
+    let workspace = store.load_workspace().unwrap();
+    let mut issue = workspace.repositories[0].issues[0].clone();
+    issue.number = 4;
+    issue.url = "https://github.com/acme/demo/issues/4".into();
+    let mut cache = store.cache_for_sync(full_name).unwrap();
+    cache.snapshot.issues.push(issue);
+    store
+        .save_sync(&cache, SyncReplacements::default())
+        .unwrap();
+
+    let links = refresh_issue_links(store, full_name, vec![4, 3, 3, 404]).unwrap();
+    assert_eq!(links.len(), 2);
+    let linked = links.iter().find(|patch| patch.number == 3).unwrap();
+    assert_eq!(linked.linked_pull_requests.as_ref().unwrap()[0].number, 5);
+    let unlinked = links.iter().find(|patch| patch.number == 4).unwrap();
+    assert!(unlinked.linked_pull_requests.as_ref().unwrap().is_empty());
+    assert_eq!(request_count("issue-links-requests"), 1);
+
+    let details = refresh_issue_relationships(store, full_name, 3).unwrap();
+    assert!(details.checked_at.is_some());
+    assert!(details.unavailable.is_empty());
+    assert_eq!(details.milestone.as_ref().unwrap().title, "Next");
+    assert_eq!(
+        details.projects.as_ref().unwrap()[0].status.as_deref(),
+        Some("In Progress")
+    );
+    assert_eq!(
+        details.related_issues.as_ref().unwrap()[0].repository,
+        "acme/other"
+    );
+    assert_eq!(details.linked_pull_requests.as_ref().unwrap()[0].number, 5);
+    let parent = &details.related_issues.as_ref().unwrap()[0];
+    assert_eq!(parent.updated_at.as_deref(), Some("2026-03-07T10:00:00Z"));
+    assert_eq!(parent.private, Some(true));
+    let mention = &details.mentioned_in.as_ref().unwrap()[0];
+    assert_eq!(mention.kind, IssueMentionKind::Pull);
+    assert_eq!(mention.number, 17);
+    assert_eq!(mention.url, "https://github.com/acme/other/pull/17");
+    assert!(mention.draft && mention.private);
+    assert_eq!(mention.referenced_at, "2026-03-08T10:00:00Z");
+    assert_eq!(request_count("issue-details-requests"), 1);
+
+    fs::write(directory.join("no-project-access"), "").unwrap();
+    let partial = refresh_issue_relationships(store, full_name, 3).unwrap();
+    assert_eq!(partial.unavailable, [IssueDetailSection::Projects]);
+    assert_eq!(partial.milestone.as_ref().unwrap().title, "Later");
+    assert_eq!(
+        partial.projects.as_ref().unwrap()[0].status.as_deref(),
+        Some("In Progress")
+    );
+    fs::remove_file(directory.join("no-project-access")).unwrap();
+
+    fs::write(directory.join("replaced"), "").unwrap();
+    if let Ok(mismatch) = refresh_issue_relationships(store, full_name, 3) {
+        assert!(!mismatch.unavailable.is_empty());
+    }
+    fs::remove_file(directory.join("replaced")).unwrap();
+
+    fs::write(directory.join("details-offline"), "").unwrap();
+    let reopened = SettingsStore::new(directory.join(".packview"));
+    let requests = request_count("issue-details-requests");
+    let cached = cached_issue_details(&reopened, full_name, 3).unwrap();
+    assert_eq!(cached.milestone.as_ref().unwrap().title, "Later");
+    assert_eq!(
+        cached.projects.as_ref().unwrap()[0].status.as_deref(),
+        Some("In Progress")
+    );
+    assert_eq!(cached.linked_pull_requests.as_ref().unwrap()[0].number, 5);
+    assert_eq!(request_count("issue-details-requests"), requests);
+    fs::remove_file(directory.join("details-offline")).unwrap();
+    assert_eq!(cached.mentioned_in, details.mentioned_in);
+
+    fs::write(directory.join("no-mentions-access"), "").unwrap();
+    let partial = refresh_issue_relationships(&reopened, full_name, 3).unwrap();
+    assert_eq!(partial.unavailable, [IssueDetailSection::MentionedIn]);
+    assert_eq!(partial.mentioned_in, details.mentioned_in);
+    fs::remove_file(directory.join("no-mentions-access")).unwrap();
+
+    fs::write(directory.join("no-mentions"), "").unwrap();
+    let cleared = refresh_issue_relationships(&reopened, full_name, 3).unwrap();
+    assert_eq!(cleared.mentioned_in, Some(Vec::new()));
+    assert!(cleared.unavailable.is_empty());
+    fs::remove_file(directory.join("no-mentions")).unwrap();
 }
 
 #[test]

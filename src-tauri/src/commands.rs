@@ -7,7 +7,8 @@ use crate::{
         participants::ParticipantRequest,
     },
     models::{
-        AlertsAvailability, CheckStatus, IssueComment, PageValidator, ParticipantDelta,
+        AlertsAvailability, CheckStatus, ClosingIssue, DiscussionMarker, Issue, IssueComment,
+        IssueDetailSection, IssueLinkPatch, IssueRelationships, PageValidator, ParticipantDelta,
         ParticipantPatch, PreferenceChange, PullDiscussion, PullRequest, PullRequestCheckState,
         PullRequestCheckUpdate, PullReviewEntry, RateLimits, Repository, RepositoryDelta,
         RepositoryPage, RepositorySnapshot, SyncStatus, Workspace, WorkspacePreferences,
@@ -183,12 +184,18 @@ fn sync(
     let snapshot = &mut cache.snapshot;
     let checkpoints = &mut cache.sync;
     let repository = snapshot.repository.clone();
-    let activity = match service.verification(&repository) {
+    let (activity, owner_type, pins_from_probe) = match service.verification(&repository) {
         Some(ProbeOutcome::Mismatch) => return Err(repository_mismatch(&repository)),
-        Some(ProbeOutcome::Verified { issues, pulls }) => issues.zip(pulls),
+        Some(ProbeOutcome::Verified {
+            issues,
+            pulls,
+            owner_type,
+            pinned_issues,
+        }) => (issues.zip(pulls), owner_type, pinned_issues),
         None => {
-            verify_repository(&repository)?;
-            None
+            let current = github::get_repository(&repository.full_name)?;
+            require_repository_identity(&repository, &current)?;
+            (None, current.owner_type, None)
         }
     };
     let started_at = OffsetDateTime::now_utc();
@@ -229,7 +236,10 @@ fn sync(
     };
     let full_name = repository.full_name.as_str();
     let repo_id = repository.id;
-    let (issues, pulls, comments, releases, alerts) = std::thread::scope(|scope| {
+    let (issues, pulls, comments, releases, alerts, pins) = std::thread::scope(|scope| {
+        let pins = scope.spawn(|| {
+            pins_from_probe.or_else(|| github::issue_links::pinned_issues(full_name, repo_id).ok())
+        });
         let comments = scope.spawn(|| {
             github::conditional::comments(
                 full_name,
@@ -320,8 +330,12 @@ fn sync(
             finish(comments.join()),
             finish(releases.join()),
             finish(alerts.join()),
+            pins.join().ok().flatten(),
         )
     });
+    if let Some(pins) = pins {
+        snapshot.pinned_issue_numbers = Some(pins);
+    }
 
     let shared_success =
         !skip_conversations && shared_since.is_some() && issues.is_ok() && pulls.is_ok();
@@ -380,6 +394,14 @@ fn sync(
     let _guard = lock.lock().map_err(|error| error.to_string())?;
     if store.repository(full_name)?.id != repo_id {
         return Err(repository_mismatch(&repository));
+    }
+    if let Some(owner_type) =
+        owner_type.filter(|owner_type| repository.owner_type.as_ref() != Some(owner_type))
+    {
+        if let Err(error) = store.save_owner_type(&repository, &owner_type) {
+            eprintln!("{error}");
+        }
+        snapshot.repository.owner_type = Some(owner_type);
     }
     let sparse_issues: Vec<_> = snapshot
         .issues
@@ -751,6 +773,271 @@ pub(crate) async fn remove_repository(
         })
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn load_issue_details(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    number: u64,
+) -> Result<IssueRelationships, String> {
+    let store = store.inner().clone();
+    background(move || cached_issue_details(&store, &full_name, number)).await
+}
+
+fn cached_issue_details(
+    store: &SettingsStore,
+    full_name: &str,
+    number: u64,
+) -> Result<IssueRelationships, String> {
+    let repository = store.repository(full_name)?;
+    let issue = require_cached_issue(store, &repository, number)?;
+    let mut details = store.issue_details(&repository, number)?;
+    if details.checked_at.is_none()
+        || details.milestone.is_none()
+            && details.unavailable.contains(&IssueDetailSection::Milestone)
+    {
+        details.milestone = issue.milestone;
+    }
+    Ok(details)
+}
+
+#[tauri::command]
+pub(crate) async fn refresh_issue_details(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    number: u64,
+) -> Result<IssueRelationships, String> {
+    let store = store.inner().clone();
+    background(move || refresh_issue_relationships(&store, &full_name, number)).await
+}
+
+fn refresh_issue_relationships(
+    store: &SettingsStore,
+    full_name: &str,
+    number: u64,
+) -> Result<IssueRelationships, String> {
+    let repository = store.repository(full_name)?;
+    require_cached_issue(store, &repository, number)?;
+    let started_at = OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .map_err(|error| error.to_string())?;
+    let details = github::issue_links::details(&repository.full_name, repository.id, number)?;
+
+    let lock = store.repository_lock(full_name)?;
+    let _guard = lock.lock().map_err(|error| error.to_string())?;
+    require_repository_identity(&repository, &store.repository(full_name)?)?;
+    let issue = require_cached_issue(store, &repository, number)?;
+    let mut details = store.save_issue_details(&repository, number, &started_at, details)?;
+    if details.milestone.is_none() && details.unavailable.contains(&IssueDetailSection::Milestone) {
+        details.milestone = issue.milestone;
+    }
+    Ok(details)
+}
+
+fn require_cached_issue(
+    store: &SettingsStore,
+    repository: &Repository,
+    number: u64,
+) -> Result<Issue, String> {
+    store.issues(repository, &[number])?.pop().ok_or_else(|| {
+        format!(
+            "Issue #{number} is not cached for {}.",
+            repository.full_name
+        )
+    })
+}
+
+const MAX_ISSUE_LINK_REQUESTS: usize = 40;
+
+#[tauri::command]
+pub(crate) async fn load_issue_relationships_batch(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    numbers: Vec<u64>,
+) -> Result<Vec<IssueLinkPatch>, String> {
+    let store = store.inner().clone();
+    background(move || {
+        let repository = store.repository(&full_name)?;
+        let numbers = cached_issue_numbers(&store, &repository, numbers)?;
+        store.issue_links(&repository, &numbers)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn refresh_issue_relationships_batch(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    numbers: Vec<u64>,
+) -> Result<Vec<IssueLinkPatch>, String> {
+    let store = store.inner().clone();
+    background(move || refresh_issue_links(&store, &full_name, numbers)).await
+}
+
+fn refresh_issue_links(
+    store: &SettingsStore,
+    full_name: &str,
+    numbers: Vec<u64>,
+) -> Result<Vec<IssueLinkPatch>, String> {
+    let repository = store.repository(full_name)?;
+    let numbers = cached_issue_numbers(store, &repository, numbers)?;
+    if numbers.is_empty() {
+        return Ok(Vec::new());
+    }
+    let started_at = OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .map_err(|error| error.to_string())?;
+    let links = github::issue_links::linked_pulls(&repository.full_name, repository.id, &numbers)
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+
+    let lock = store.repository_lock(full_name)?;
+    let _guard = lock.lock().map_err(|error| error.to_string())?;
+    require_repository_identity(&repository, &store.repository(full_name)?)?;
+    let numbers = cached_issue_numbers(store, &repository, numbers)?;
+    store.save_issue_links(&repository, &numbers, &started_at, links)
+}
+
+fn cached_issue_numbers(
+    store: &SettingsStore,
+    repository: &Repository,
+    mut numbers: Vec<u64>,
+) -> Result<Vec<u64>, String> {
+    if numbers.len() > MAX_ISSUE_LINK_REQUESTS {
+        return Err(format!(
+            "Request up to {MAX_ISSUE_LINK_REQUESTS} issues at a time."
+        ));
+    }
+    numbers.sort_unstable();
+    numbers.dedup();
+    Ok(store
+        .issues(repository, &numbers)?
+        .into_iter()
+        .map(|issue| issue.number)
+        .collect())
+}
+
+#[tauri::command]
+pub(crate) async fn load_pull_closing_issues(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    number: u64,
+) -> Result<Option<Vec<ClosingIssue>>, String> {
+    let store = store.inner().clone();
+    background(move || cached_pull_closing_issues(&store, &full_name, number)).await
+}
+
+fn cached_pull_closing_issues(
+    store: &SettingsStore,
+    full_name: &str,
+    number: u64,
+) -> Result<Option<Vec<ClosingIssue>>, String> {
+    let repository = store.repository(full_name)?;
+    require_cached_pull_request(store, &repository, number)?;
+    store.closing_issues(&repository, number)
+}
+
+#[tauri::command]
+pub(crate) async fn refresh_pull_closing_issues(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    number: u64,
+) -> Result<Vec<ClosingIssue>, String> {
+    let store = store.inner().clone();
+    background(move || refresh_closing_issues(&store, &full_name, number)).await
+}
+
+fn refresh_closing_issues(
+    store: &SettingsStore,
+    full_name: &str,
+    number: u64,
+) -> Result<Vec<ClosingIssue>, String> {
+    let repository = store.repository(full_name)?;
+    require_cached_pull_request(store, &repository, number)?;
+    let started_at = OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .map_err(|error| error.to_string())?;
+    let issues = github::issue_links::closing_issues(&repository.full_name, repository.id, number)?;
+
+    let lock = store.repository_lock(full_name)?;
+    let _guard = lock.lock().map_err(|error| error.to_string())?;
+    require_repository_identity(&repository, &store.repository(full_name)?)?;
+    require_cached_pull_request(store, &repository, number)?;
+    store.save_closing_issues(&repository, number, started_at, issues)
+}
+
+#[tauri::command]
+pub(crate) async fn load_discussion_markers(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    number: u64,
+    pull: bool,
+) -> Result<Option<Vec<DiscussionMarker>>, String> {
+    let store = store.inner().clone();
+    background(move || cached_discussion_markers(&store, &full_name, number, pull)).await
+}
+
+fn cached_discussion_markers(
+    store: &SettingsStore,
+    full_name: &str,
+    number: u64,
+    pull: bool,
+) -> Result<Option<Vec<DiscussionMarker>>, String> {
+    let repository = store.repository(full_name)?;
+    require_discussion_subject(store, &repository, number, pull)?;
+    store.discussion_markers(&repository, number, pull)
+}
+
+#[tauri::command]
+pub(crate) async fn refresh_discussion_markers(
+    store: State<'_, SettingsStore>,
+    full_name: String,
+    number: u64,
+    pull: bool,
+) -> Result<Vec<DiscussionMarker>, String> {
+    let store = store.inner().clone();
+    background(move || refresh_markers(&store, &full_name, number, pull)).await
+}
+
+fn refresh_markers(
+    store: &SettingsStore,
+    full_name: &str,
+    number: u64,
+    pull: bool,
+) -> Result<Vec<DiscussionMarker>, String> {
+    let repository = store.repository(full_name)?;
+    require_discussion_subject(store, &repository, number, pull)?;
+    let started_at = OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .map_err(|error| error.to_string())?;
+    let markers =
+        github::discussion_markers::fetch(&repository.full_name, repository.id, number, pull)?;
+
+    let lock = store.repository_lock(full_name)?;
+    let _guard = lock.lock().map_err(|error| error.to_string())?;
+    require_repository_identity(&repository, &store.repository(full_name)?)?;
+    require_discussion_subject(store, &repository, number, pull)?;
+    store.save_discussion_markers(&repository, number, pull, started_at, markers)
+}
+
+fn require_discussion_subject(
+    store: &SettingsStore,
+    repository: &Repository,
+    number: u64,
+    pull: bool,
+) -> Result<(), String> {
+    if pull {
+        require_cached_pull_request(store, repository, number)
+    } else if store.issue_exists(repository, number)? {
+        Ok(())
+    } else {
+        Err(format!(
+            "Issue #{number} is not cached for {}.",
+            repository.full_name
+        ))
+    }
 }
 
 #[tauri::command]

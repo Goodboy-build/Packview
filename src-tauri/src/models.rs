@@ -9,6 +9,9 @@ pub(crate) struct Repository {
     pub description: Option<String>,
     pub url: String,
     pub private: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub owner_type: Option<String>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -73,9 +76,140 @@ pub(crate) struct Issue {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub assignees: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub milestone: Option<IssueMilestone>,
     pub created_at: String,
     pub updated_at: String,
     pub closed_at: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct IssueMilestone {
+    pub title: String,
+    pub url: String,
+    pub state: String,
+    pub due_on: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct IssueProject {
+    pub title: String,
+    pub url: String,
+    pub status: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LinkedPullRequest {
+    pub number: u64,
+    pub title: String,
+    pub state: String,
+    pub url: String,
+    pub repository: String,
+    pub draft: bool,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub(crate) struct ClosingIssue {
+    pub repository: String,
+    pub number: u64,
+    pub title: String,
+    pub state: String,
+    pub url: String,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum RelatedIssueKind {
+    Parent,
+    SubIssue,
+    Blocking,
+    BlockedBy,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RelatedIssue {
+    pub kind: RelatedIssueKind,
+    pub number: u64,
+    pub title: String,
+    pub state: String,
+    pub url: String,
+    pub repository: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub updated_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub private: Option<bool>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum IssueMentionKind {
+    Issue,
+    Pull,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct IssueMention {
+    pub kind: IssueMentionKind,
+    pub repository: String,
+    pub number: u64,
+    pub title: String,
+    pub url: String,
+    pub state: String,
+    pub draft: bool,
+    pub private: bool,
+    pub referenced_at: String,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum IssueDetailSection {
+    Milestone,
+    Projects,
+    LinkedPullRequests,
+    RelatedIssues,
+    MentionedIn,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(crate) struct IssueRelationships {
+    pub milestone: Option<IssueMilestone>,
+    pub projects: Option<Vec<IssueProject>>,
+    pub linked_pull_requests: Option<Vec<LinkedPullRequest>>,
+    pub related_issues: Option<Vec<RelatedIssue>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub mentioned_in: Option<Vec<IssueMention>>,
+    pub checked_at: Option<String>,
+    pub unavailable: Vec<IssueDetailSection>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct IssueLinkPatch {
+    pub number: u64,
+    pub linked_pull_requests: Option<Vec<LinkedPullRequest>>,
+    pub checked_at: Option<String>,
+    pub unavailable: bool,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -253,6 +387,23 @@ pub(crate) struct PullReviewEntry {
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DiscussionMarker {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub is_resolved: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub is_outdated: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub is_collapsed: Option<bool>,
+    pub minimized_reason: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PullDiscussion {
@@ -301,6 +452,9 @@ pub(crate) struct RepositorySnapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub participants_pending: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub pinned_issue_numbers: Option<Vec<u64>>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]

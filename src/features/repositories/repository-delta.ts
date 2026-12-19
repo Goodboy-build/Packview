@@ -72,6 +72,11 @@ export function mergeRepositoryDelta(cached: RepositorySnapshot, delta: Reposito
   const { snapshot } = delta
   return {
     ...snapshot,
+    repository: {
+      ...snapshot.repository,
+      ownerType: snapshot.repository.ownerType ?? cached.repository.ownerType
+    },
+    pinnedIssueNumbers: snapshot.pinnedIssueNumbers ?? cached.pinnedIssueNumbers,
     issues: mergeRows(cached.issues, snapshot.issues, delta.removedIssueNumbers, issue => issue.number, mergeIssue),
     pullRequests: mergeRows(cached.pullRequests, snapshot.pullRequests, delta.removedPullRequestNumbers, pull => pull.number, mergePull),
     releases: mergeRows(cached.releases, snapshot.releases, delta.removedReleaseIds, release => release.id),

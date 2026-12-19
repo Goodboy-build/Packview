@@ -1,4 +1,7 @@
+mod closing_issues;
 mod discussion;
+mod discussion_markers;
+mod issue_details;
 
 use std::{fs, path::Path, time::Duration};
 
@@ -18,8 +21,13 @@ pub(super) use participants::{
     has_pending_participants, participant_candidates, save_participants,
 };
 
+pub(in crate::settings) use closing_issues::{closing_issues, save_closing_issues};
 pub(in crate::settings) use discussion::{
     discussion_comments, discussion_reviews, save_discussion,
+};
+pub(in crate::settings) use discussion_markers::{discussion_markers, save_discussion_markers};
+pub(in crate::settings) use issue_details::{
+    issue_details, issue_links, save_issue_details, save_issue_links,
 };
 
 type DbResult<T> = Result<T, Box<dyn std::error::Error>>;
@@ -32,6 +40,9 @@ enum Kind {
     Release,
     Alert,
     PullReviews,
+    IssueDetails,
+    PullClosingIssues,
+    DiscussionMarkers,
 }
 
 trait Activity: DeserializeOwned + Serialize + Clone {
@@ -207,6 +218,7 @@ pub(super) fn snapshot_metadata(snapshot: &RepositorySnapshot) -> RepositorySnap
         releases_status: snapshot.releases_status.clone(),
         alerts_status: snapshot.alerts_status.clone(),
         alerts_availability: snapshot.alerts_availability.clone(),
+        pinned_issue_numbers: snapshot.pinned_issue_numbers.clone(),
         ..Default::default()
     }
 }
