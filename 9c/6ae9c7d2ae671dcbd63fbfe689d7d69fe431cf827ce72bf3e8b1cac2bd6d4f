@@ -1,0 +1,79 @@
+src/features/overview/feed-status.tsx
+  s_8a7f800409e859::t_38d8aaea7ce704 9
+src/features/overview/use-visible-pull-rows.ts
+  s_8a7f800409e859::t_f2bc10f2f40683 33-44,48,53,99,121,125,146,160
+src/features/overview/__tests__/overview.test.ts
+  s_8a7f800409e859::t_0a72b109dadb5d 228-238
+  s_8a7f800409e859::t_29a7094e6b6285 174-227,239
+src/components/ui/dropdown-menu.tsx
+  s_8a7f800409e859::t_dab1a00db8b9bf 10,14,19
+src/features/overview/__tests__/feed-items.test.ts
+  s_8a7f800409e859::t_92908044e57226 6,351-376
+  s_8a7f800409e859::t_9b4f23ca16d0d0 377
+src/features/overview/use-activity-items.ts
+  s_8a7f800409e859::t_4dc0b5f461df4f 7-9,14
+src/features/overview/pinned-issue-cards.tsx
+  s_8a7f800409e859::t_0d7c854cbb74b1 125
+  s_8a7f800409e859::t_17a680f007c0dc 87,91-94
+  s_8a7f800409e859::t_42273d5d820949 1-86,88-90,95-124,126-179
+src/features/overview/overview.css
+  s_8a7f800409e859::t_433714a5787454 137-158
+  s_8a7f800409e859::t_3b866d47aeeb21 115,122,128
+  s_8a7f800409e859::t_8750e54005f2d1 112,124,130,134,159
+  s_8a7f800409e859::t_0a72b109dadb5d 118-121,123,127,129
+  s_8a7f800409e859::t_da88576896675d 113-114,116-117,125-126,131-133,135-136
+src/features/repositories/__tests__/visible-issue-links.test.ts
+  s_8a7f800409e859::t_87a563bfb77f27 40-74
+  s_8a7f800409e859::t_01f9342df774b9 1-39,75-86
+src/features/overview/feed-items.ts
+  s_8a7f800409e859::t_8750e54005f2d1 71,214
+  s_8a7f800409e859::t_66f6dfa7ad9250 10-11,52,54,72,207-213,218
+  s_8a7f800409e859::t_c0e819c5131f3e 215-217
+  s_8a7f800409e859::t_cf82ff9c97dc2d 219
+  s_09b585fdea6ca9::t_1010e9a8732191 1
+src/features/overview/overview.tsx
+  s_8a7f800409e859::t_17a680f007c0dc 196-198
+  s_8a7f800409e859::t_50681e727f6423 39,95,140-141,144-145,173,232,241,246,252
+  s_8a7f800409e859::t_0a72b109dadb5d 480-482
+  s_8a7f800409e859::t_433714a5787454 469-479,484-521,523-548,550-560
+  s_8a7f800409e859::t_8750e54005f2d1 10,179-184,187,190
+  s_8a7f800409e859::t_66f6dfa7ad9250 11,20,22,24,26,42-44,175-178,185-186,188,191-193
+  s_8a7f800409e859::t_e5c37169566416 189,194-195,420-428,463,563,606
+src/features/repositories/use-visible-issue-links.ts
+  s_8a7f800409e859::t_1526fd5492c681 25-27,56-59,77-78,82,84-87,90-92,94-95,98,100,102,105,107,114-149,166-171,179,183-186,195,239-240
+  s_8a7f800409e859::t_bdc58c54b197f6 1-24,28-55,60-76,79-81,83,88-89,96-97,99,101,103-104,106,108-113,150-165,172-178,180-182,187-194,196-238,241-242
+  s_8a7f800409e859::t_97b4ac9aa69956 93
+src/features/overview/issue-linked-pulls.tsx
+  s_8a7f800409e859::t_beb0f84f0c78e7 1,9,15-16,23-35,37,40-45,50-53,56-59,65-68,73-88,95-110,115-124,126-145
+  s_8a7f800409e859::t_f153c58f1f40d5 125
+  s_8a7f800409e859::t_0d644646cd8d75 46-49,69-72
+  s_8a7f800409e859::t_8750e54005f2d1 3,6-7,55,60-64
+  s_8a7f800409e859::t_66f6dfa7ad9250 2,4-5,8,10-14,17-21,36,38-39,54,89-94,111-114,146-147
+  s_8a7f800409e859::t_c987775ee766b7 22
+src/features/repositories/visible-issue-metadata.ts
+  s_8a7f800409e859::t_0c2532f475604a 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9c6ae9c7d2ae671dcbd63fbfe689d7d69fe431cf827ce72bf3e8b1cac2bd6d4f",
+  "prompts": {},
+  "sessions": {
+    "s_09b585fdea6ca9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a55-5a54-7502-be09-79d5ea9b21bd",
+        "model": "unknown"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_8a7f800409e859": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a38-3fa9-7830-b14a-1fd127d43efc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
