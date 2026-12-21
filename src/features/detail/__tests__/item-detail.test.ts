@@ -719,7 +719,7 @@ describe('ItemDetail number copy', () => {
 
     expect(markup).toContain('>#42</span><button')
     expect(markup).toContain(`aria-label="${label}"`)
-    expect(markup).toContain('role="status"')
+    expect(markup).toContain('<span role="status" class="sr-only"></span>')
   })
 
   it('keeps the Dependabot number visible without a copy action', () => {

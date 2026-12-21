@@ -11,32 +11,37 @@ interface CopyTextButtonProps {
   label: string
   getText: () => string | undefined
   className?: string
-  statusFirst?: boolean
 }
 
-const copyFeedback = {
+const copyIcons = {
+  idle: {
+    icon: Copy,
+    message: '',
+    color: ''
+  },
   copied: {
     icon: Check,
-    message: 'Copied'
+    message: 'Copied',
+    color: 'text-(--live)'
   },
   failed: {
     icon: CircleAlert,
-    message: 'Copy failed'
+    message: 'Copy failed',
+    color: 'text-destructive'
   }
 }
 
-export function CopyTextButton({ label, getText, className, statusFirst }: CopyTextButtonProps) {
+export function CopyTextButton({ label, getText, className }: CopyTextButtonProps) {
   const inProgress = useRef(false)
-  const [feedback, setFeedback] = useState<'copied' | 'failed' | null>(null)
-  const result = feedback ? copyFeedback[feedback] : undefined
-  const Icon = result?.icon ?? Copy
+  const [feedback, setFeedback] = useState<{ result: 'copied' | 'failed' }>()
+  const activeIcon = feedback?.result ?? 'idle'
 
   useEffect(() => {
     if (!feedback) {
       return
     }
 
-    const timer = window.setTimeout(() => setFeedback(null), 1800)
+    const timer = window.setTimeout(() => setFeedback(undefined), 1800)
     return () => window.clearTimeout(timer)
   }, [feedback])
 
@@ -51,7 +56,6 @@ export function CopyTextButton({ label, getText, className, statusFirst }: CopyT
     }
 
     inProgress.current = true
-    setFeedback(null)
     try {
       if (isTauri()) {
         await writeText(text)
@@ -59,46 +63,46 @@ export function CopyTextButton({ label, getText, className, statusFirst }: CopyT
         await navigator.clipboard.writeText(text)
       }
 
-      setFeedback('copied')
+      setFeedback({ result: 'copied' })
     } catch {
-      setFeedback('failed')
+      setFeedback({ result: 'failed' })
     } finally {
       inProgress.current = false
     }
   }
 
-  const status = (
-    <span
-      role='status'
-      className='text-[10px] font-medium normal-case'
-    >{result?.message}</span>
-  )
-
   return (
     <>
-      {statusFirst && status}
       <Tooltip>
         <TooltipTrigger
           render={<Button />}
           className={cn(
             'pack-feed-control grid size-6 place-items-center rounded',
             className,
-            feedback && 'opacity-100',
-            feedback === 'copied' && '[&>svg]:text-(--live)',
-            feedback === 'failed' && '[&>svg]:text-destructive'
+            feedback && 'opacity-100'
           )}
           type='button'
           aria-label={label}
           onClick={() => void copyText()}
         >
-          <Icon
-            className='size-3.5'
-            aria-hidden='true'
-          />
+          {Object.entries(copyIcons).map(([state, { icon: Icon, color }]) => (
+            <Icon
+              key={state}
+              className={cn(
+                'col-start-1 row-start-1 size-3.5 motion-safe:transition-[opacity,filter] motion-safe:duration-180',
+                color,
+                activeIcon === state ? 'opacity-100' : 'opacity-0 motion-safe:blur-[2px]'
+              )}
+              aria-hidden='true'
+            />
+          ))}
         </TooltipTrigger>
         <TooltipContent side='bottom'>{label}</TooltipContent>
       </Tooltip>
-      {!statusFirst && status}
+      <span
+        role='status'
+        className='sr-only'
+      >{copyIcons[activeIcon].message}</span>
     </>
   )
 }

@@ -42,8 +42,10 @@
   overflow-x: auto;
 }
 
-.pack-markdown :where(pre, code) { background: var(--accent); }
 .pack-markdown-code-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   min-width: 0;
   background: var(--accent);
   border: 1px solid var(--border);
@@ -51,15 +53,19 @@
 }
 
 .pack-markdown-code-toolbar {
+  grid-area: 1 / 2;
   display: flex;
-  justify-content: flex-end;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem 0.25rem 0;
+  padding: 0.5rem 0.25rem;
 }
 
-.pack-markdown pre { padding: 0 0.75em 0.75em; }
+.pack-markdown-code-block > pre {
+  grid-area: 1 / 1;
+  padding: 0.75em;
+}
+
 .pack-markdown code {
+  background: var(--accent);
   border-radius: 0.25rem;
   padding: 0.1em 0.3em;
   font-size: 0.91em;
