@@ -1,0 +1,21 @@
+docs/usage.md
+  s_9976e8b20282cc::t_200e5747873128 33
+src/features/detail/use-pull-development.ts
+  s_9976e8b20282cc::t_200e5747873128 40-41,46-50,54,60-65,68-91,96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1e7227f285322e2ba97a0e3e7064bd52cef2745554f65fccc3548d06e535de56",
+  "prompts": {},
+  "sessions": {
+    "s_9976e8b20282cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298fa-590b-7841-8f42-aba2620955cf",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
