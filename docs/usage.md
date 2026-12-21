@@ -56,7 +56,7 @@ Sync covers open and closed issues and pull requests, releases, issue comments, 
 
 ## Post an issue comment
 
-Open an issue, enter text under **Add a comment**, and click **Post comment**. Posting requires an internet connection and permission to comment. If Packview can't confirm delivery, check the issue on GitHub before posting again to avoid a duplicate.
+Open an issue and enter text under **Add a comment**. Press **⌘+Enter** or **Ctrl+Enter** in the comment box, or click **Post comment**. Posting requires an internet connection and permission to comment. If Packview can't confirm delivery, check the issue on GitHub before posting again to avoid a duplicate.
 
 ## Manage local data
 

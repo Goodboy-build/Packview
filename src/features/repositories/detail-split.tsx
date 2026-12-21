@@ -1,4 +1,5 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { useHotkeys } from 'react-hotkeys-hook'
 import { Dialog } from '@base-ui/react/dialog'
 
 import './detail-split.css'
@@ -37,6 +38,18 @@ export function DetailSplit({
   const [preview, setPreview] = useState<number | null>(null)
   const [maximum, setMaximum] = useState(() => maxDetailWidth(Infinity))
   const width = clampDetailWidth(preview ?? preferredWidth ?? defaultDetailWidth, maximum)
+  const splitHotkeys = useHotkeys<HTMLDivElement>('escape', event => {
+    if (event.currentTarget instanceof HTMLDivElement) {
+      event.stopPropagation()
+      onClose?.()
+    }
+  }, {
+    enabled: !overlay && Boolean(detail && onClose),
+    enableOnFormTags: true,
+    enableOnContentEditable: true,
+    ignoreModifiers: true,
+    useKey: true
+  }, [onClose])
 
   useEffect(() => {
     const element = container.current
@@ -154,14 +167,9 @@ export function DetailSplit({
       <div className='flex min-h-0 min-w-0 flex-1'>{overview}</div>
       {!overlay && detail && (
         <div
+          ref={splitHotkeys}
           className='detail-stack detail-panel absolute inset-0 z-10 flex min-h-0 min-w-0'
           style={paneStyle}
-          onKeyDown={event => {
-            if (event.key === 'Escape' && onClose) {
-              event.stopPropagation()
-              onClose()
-            }
-          }}
         >{renderPane(detail, panelId)}</div>
       )}
       <Dialog.Root
