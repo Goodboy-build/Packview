@@ -12,7 +12,7 @@ Click **Add repository**, beside the Git icon in the sidebar, to browse the repo
 
 In the sidebar, select **Dashboard**, an owner, or a single repository. A divider separates owner groups, each showing its three most recently active repositories. Selecting an owner opens all its tracked repositories. Use **Show N more** to expand the list or **Show less** to shorten it. Expanded lists reset when Packview reopens. Owner icons distinguish organizations and personal accounts. Repository icons are teal for cached GitHub activity in the past 24 hours, blue for activity in the past week, and muted for older or unknown activity. A refresh icon takes their place while a repository syncs.
 
-When you hover over a repository row or focus it with the keyboard, the **…** menu replaces the Dependabot count badge. From there you can sync the repository, open it in GitHub, or remove it.
+When you hover over a repository row or focus it with the keyboard, the **…** button replaces the Dependabot count badge at the right edge. The row stays highlighted while the menu is open. From there you can sync the repository, open it in GitHub, or remove it.
 
 Choose **Exclude from Dashboard** in the repository’s **…** menu to hide it from the combined dashboard, feed, and search. Packview keeps syncing it, and you can still find it in its owner’s view or select it directly. Choose **Include in Dashboard** to restore it to the combined view.
 
