@@ -33,15 +33,27 @@ const copyIcons = {
 
 export function CopyTextButton({ label, getText, className }: CopyTextButtonProps) {
   const inProgress = useRef(false)
-  const [feedback, setFeedback] = useState<{ result: 'copied' | 'failed' }>()
-  const activeIcon = feedback?.result ?? 'idle'
+  const [feedback, setFeedback] = useState<{ result: keyof typeof copyIcons, region: 0 | 1 }>({
+    result: 'idle',
+    region: 0
+  })
+
+  const activeIcon = feedback.result
 
   useEffect(() => {
-    if (!feedback) {
+    if (feedback.result === 'idle') {
       return
     }
 
-    const timer = window.setTimeout(() => setFeedback(undefined), 1800)
+    const timer = window.setTimeout(() => {
+      setFeedback(current => current === feedback
+        ? {
+          ...current,
+          result: 'idle'
+        }
+        : current)
+    }, 1800)
+
     return () => window.clearTimeout(timer)
   }, [feedback])
 
@@ -56,19 +68,24 @@ export function CopyTextButton({ label, getText, className }: CopyTextButtonProp
     }
 
     inProgress.current = true
+    let result: 'copied' | 'failed' = 'copied'
     try {
       if (isTauri()) {
         await writeText(text)
       } else {
         await navigator.clipboard.writeText(text)
       }
-
-      setFeedback({ result: 'copied' })
     } catch {
-      setFeedback({ result: 'failed' })
+      result = 'failed'
     } finally {
       inProgress.current = false
     }
+
+    // Alternate live regions so each result updates an empty region.
+    setFeedback(previous => ({
+      result,
+      region: previous.region === 0 ? 1 : 0
+    }))
   }
 
   return (
@@ -79,7 +96,7 @@ export function CopyTextButton({ label, getText, className }: CopyTextButtonProp
           className={cn(
             'pack-feed-control grid size-6 place-items-center rounded',
             className,
-            feedback && 'opacity-100'
+            activeIcon !== 'idle' && 'opacity-100'
           )}
           type='button'
           aria-label={label}
@@ -99,10 +116,13 @@ export function CopyTextButton({ label, getText, className }: CopyTextButtonProp
         </TooltipTrigger>
         <TooltipContent side='bottom'>{label}</TooltipContent>
       </Tooltip>
-      <span
-        role='status'
-        className='sr-only'
-      >{copyIcons[activeIcon].message}</span>
+      {[0, 1].map(region => (
+        <span
+          key={region}
+          role='status'
+          className='sr-only'
+        >{feedback.region === region ? copyIcons[activeIcon].message : ''}</span>
+      ))}
     </>
   )
 }
