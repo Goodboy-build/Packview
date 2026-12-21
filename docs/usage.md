@@ -30,7 +30,7 @@ Open a row to read its details. Hover over the issue or pull request number, or 
 
 Packview collapses each comment in a resolved or outdated review thread, including replies, as well as dismissed reviews and comments or reviews that GitHub has minimized. Each entry stays in chronological order, shows a brief reason, and expands independently. Active comments, approvals, and requests for changes stay visible. Packview updates these markers when you view the discussion and keeps the last known markers if the refresh fails.
 
-Packview shows the source and target branches beside the repository name in pull request details. Use **Copy source branch** to copy the full source branch name. Packview saves branch names when you open the pull request online and shows them offline.
+Packview shows the source and target branches beside the repository name in pull request details. Use **Copy source branch** to copy the full source branch name. Packview saves branch names when you open the pull request online and shows them offline. If you reconnect with the pull request open, Packview refreshes its branch names and linked issues.
 
 Between a pull request’s title and description, each issue GitHub says a merge may close appears as a compact link with its state, shortened title, and reference. Packview shows cached links and refreshes them when you open the pull request. The list starts with up to three links. Use **Show N more** or **Show less** to expand or collapse it.
 

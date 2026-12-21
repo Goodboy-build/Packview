@@ -37,45 +37,63 @@ export function usePullDevelopment(repositoryId: number | undefined, fullName: s
     }
 
     const active = request.current
-    void active.cached.then(async development => {
-      if (!current) {
-        return
-      }
-
-      const online = navigator.onLine
-      setState({
-        key,
-        development,
-        stale: !online
-      })
-
-      if (!online) {
+    const refresh = async () => {
+      if (!current || !navigator.onLine) {
         return
       }
 
       try {
-        active.fresh ??= workspaceClient.refreshPullDevelopment(fullName, number)
-        const fresh = await active.fresh
+        active.fresh ??= workspaceClient.refreshPullDevelopment(fullName, number).finally(() => {
+          active.fresh = undefined
+        })
+
+        const development = await active.fresh
         if (current) {
           setState({
             key,
-            development: fresh,
+            development,
             stale: false
           })
         }
       } catch {
         if (current) {
-          setState({
-            key,
-            development,
-            stale: true
-          })
+          setState(previous => previous?.key === key
+            ? {
+              ...previous,
+              stale: true
+            }
+            : previous)
         }
       }
+    }
+
+    const handleOnline = () => {
+      if (active.fresh) {
+        // A request from the previous connection can still fail after reconnecting.
+        void active.fresh.catch(refresh)
+      } else {
+        void refresh()
+      }
+    }
+
+    void active.cached.then(development => {
+      if (!current) {
+        return
+      }
+
+      setState({
+        key,
+        development,
+        stale: !navigator.onLine
+      })
+
+      window.addEventListener('online', handleOnline)
+      void refresh()
     })
 
     return () => {
       current = false
+      window.removeEventListener('online', handleOnline)
     }
   }, [fullName, key, number])
 
