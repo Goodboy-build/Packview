@@ -1,0 +1,26 @@
+src/features/detail/markdown.css
+  s_9976e8b20282cc::t_dbf11f03792882 46-48,56,59-64,68
+src/features/detail/copy-text-button.tsx
+  s_9976e8b20282cc::t_1807a334a1da61 16-21,24-25,29-30,34,36-37,44,66,68,82,88-98,102-105
+src/features/detail/__tests__/item-detail.test.ts
+  s_9976e8b20282cc::t_1807a334a1da61 722
+docs/usage.md
+  s_9976e8b20282cc::t_aee1f1e31eb0fc 41
+  s_9976e8b20282cc::t_db3d737c082050 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "47ccdedd4744dd391bd30b903b13b1855f98d578a4c50e790e7d0f6c2ca903b5",
+  "prompts": {},
+  "sessions": {
+    "s_9976e8b20282cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298fa-590b-7841-8f42-aba2620955cf",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
