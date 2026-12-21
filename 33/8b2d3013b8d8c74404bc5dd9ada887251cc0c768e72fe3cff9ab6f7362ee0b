@@ -1,0 +1,58 @@
+src-tauri/src/commands.rs
+  s_9976e8b20282cc::t_f887e712e9a485 10-12
+  s_9976e8b20282cc::t_83db75761a290b 13-15,924,928,930,933,937,940,944,948,950,953,957,963-964,970
+src-tauri/src/commands/fake-gh.sh
+  s_9976e8b20282cc::t_929584c8b377e8 70-73,75-76,80-89
+src-tauri/src/models.rs
+  s_9976e8b20282cc::t_693cce17e1149c 128-144
+src/lib/workspace-client.ts
+  s_9976e8b20282cc::t_b223e7e11dc8ac 3,52-53,57-58
+src/features/detail/use-pull-development.ts
+  s_9976e8b20282cc::t_b223e7e11dc8ac 4,8,10,14,16-17,20-22,35,40,48,57,62,70
+src-tauri/src/settings/cache.rs
+  s_9976e8b20282cc::t_d6447fda95df23 4,31,44
+docs/usage.md
+  s_9976e8b20282cc::t_c5ffee2d9b9eb7 34
+  s_9976e8b20282cc::t_80ad8b467bff77 33
+src-tauri/src/github/issue_links.rs
+  s_9976e8b20282cc::t_693cce17e1149c 13-14,72,76,81,83-98,200,211,222,233,239-249,255,266,277,288,460-471,536
+src-tauri/src/main.rs
+  s_9976e8b20282cc::t_83db75761a290b 51-52
+src-tauri/src/commands/tests.rs
+  s_9976e8b20282cc::t_929584c8b377e8 616,619,621-625,632,635-636,639-644,646-650,652-653,655,674,676-677
+src/features/repositories/workspace-item-detail.tsx
+  s_9976e8b20282cc::t_b223e7e11dc8ac 13,37,93-94
+src-tauri/src/settings.rs
+  s_9976e8b20282cc::t_83db75761a290b 2-5,234,238-239,242,247-248,250
+src/features/detail/item-detail.tsx
+  s_9976e8b20282cc::t_b223e7e11dc8ac 4,8,20,26,37-38,52-53,80,173-207,274-275,277-280
+src/lib/bindings.ts
+  s_9976e8b20282cc::t_f887e712e9a485 17-20
+src-tauri/src/settings/cache/pull_development.rs
+  s_9976e8b20282cc::t_d6447fda95df23 4,9,12-13,16-17,28,32,34,36,40,45-46,48-52,55,59-60,62
+  s_9976e8b20282cc::t_5d66f8566cbcc4 68-69,72,88-90,93-99,103-105,107-115,120,123,128,131,133-134,138
+  s_9976e8b20282cc::t_f887e712e9a485 91-92,100-102
+src-tauri/src/bindings.rs
+  s_9976e8b20282cc::t_693cce17e1149c 17-18
+src/lib/__tests__/workspace-client.test.ts
+  s_9976e8b20282cc::t_e9e95045fc24f1 88
+  s_9976e8b20282cc::t_37133caa9994e9 78-87,89,91-92,98-99
+src/features/detail/__tests__/item-detail.test.ts
+  s_9976e8b20282cc::t_40b232240fdc68 737-773
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "338b2d3013b8d8c74404bc5dd9ada887251cc0c768e72fe3cff9ab6f7362ee0b",
+  "prompts": {},
+  "sessions": {
+    "s_9976e8b20282cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298fa-590b-7841-8f42-aba2620955cf",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
