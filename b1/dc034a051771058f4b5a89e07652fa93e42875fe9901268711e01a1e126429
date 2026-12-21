@@ -1,0 +1,19 @@
+src/features/detail/copy-text-button.tsx
+  s_9976e8b20282cc::t_200e5747873128 36-41,44,48-56,71,79,83-88,99,119-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b1dc034a051771058f4b5a89e07652fa93e42875fe9901268711e01a1e126429",
+  "prompts": {},
+  "sessions": {
+    "s_9976e8b20282cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298fa-590b-7841-8f42-aba2620955cf",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
