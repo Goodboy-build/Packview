@@ -734,6 +734,43 @@ describe('ItemDetail number copy', () => {
   })
 })
 
+describe('ItemDetail pull request branches', () => {
+  it('shows the source, copy action, and target next to the repository name above the title', () => {
+    const markup = renderToStaticMarkup(createElement(ItemDetail, {
+      item: {
+        ...issue,
+        kind: 'pull'
+      },
+      comments: [],
+      pullDevelopment: {
+        branches: {
+          head: 'fix/retain-notes',
+          base: 'release/2'
+        },
+        issues: [],
+        linksStale: false
+      },
+      canComment: false,
+      onPostComment: async () => {},
+      onOpenGitHub: async () => {},
+      onClose: () => {}
+    }))
+
+    const byline = markup.slice(markup.indexOf('>northstar/desktop</span>'), markup.indexOf('<h2'))
+    expect(byline).toMatch(/aria-label="Pull request branches".*title="fix\/retain-notes".*aria-label="Copy source branch".*title="release\/2"/s)
+  })
+
+  it('shows the repository name by itself when the branch names are unavailable', () => {
+    const markup = renderDetail([], {
+      ...issue,
+      kind: 'pull'
+    })
+
+    expect(markup).toContain('>northstar/desktop</span>')
+    expect(markup).not.toContain('Copy source branch')
+  })
+})
+
 describe('ItemDetail accessibility with two visible panes', () => {
   it('keeps all section labels and composer IDs unique', () => {
     const props = {

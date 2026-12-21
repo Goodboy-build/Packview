@@ -10,7 +10,8 @@ use serde_json::{json, Value};
 use super::{validate_repository, Cli};
 use crate::models::{
     ClosingIssue, IssueDetailSection, IssueMention, IssueMentionKind, IssueMilestone, IssueProject,
-    IssueRelationships, LinkedPullRequest, RelatedIssue, RelatedIssueKind,
+    IssueRelationships, LinkedPullRequest, PullRequestBranches, PullRequestDevelopment,
+    RelatedIssue, RelatedIssueKind,
 };
 
 const BATCH_SIZE: usize = 25;
@@ -68,22 +69,33 @@ pub(crate) fn linked_pulls(
     Ok(links)
 }
 
-pub(crate) fn closing_issues(
+pub(crate) fn pull_development(
     full_name: &str,
     repository_id: u64,
     number: u64,
-) -> Result<Vec<ClosingIssue>, String> {
+) -> Result<PullRequestDevelopment, String> {
     if !valid_number(number) {
         return Err("Invalid GitHub pull request number.".into());
     }
     let mut repo = RepositoryQuery::new(full_name, repository_id)?;
-    let fields = [Field::closing(number)];
+    let fields = [Field::closing(number), Field::branches(number)];
     let values = read_fields(&fields, |fields| repo.fetch(fields))?;
-    map_nodes(
-        values.into_iter().next().flatten(),
-        RelatedNode::into_closing_issue,
-    )
-    .ok_or_else(unavailable)
+    let mut values = values.into_iter();
+    let issues = map_nodes(values.next().flatten(), RelatedNode::into_closing_issue);
+    let branches = values
+        .next()
+        .flatten()
+        .and_then(|mut nodes| nodes.pop())
+        .and_then(|node| serde_json::from_value::<PullRequestBranches>(node).ok())
+        .filter(|branches| !branches.head.is_empty() && !branches.base.is_empty());
+    if issues.is_none() && branches.is_none() {
+        return Err(unavailable());
+    }
+    Ok(PullRequestDevelopment {
+        branches,
+        links_stale: issues.is_none(),
+        issues,
+    })
 }
 
 pub(crate) fn details(
@@ -185,7 +197,7 @@ struct Field {
     number: Option<u64>,
     pull_request: bool,
     paginated: bool,
-    connection: &'static str,
+    connection: Option<&'static str>,
     arguments: &'static str,
     selection: &'static str,
 }
@@ -196,7 +208,7 @@ impl Field {
             number: None,
             pull_request: false,
             paginated: true,
-            connection: PINS,
+            connection: Some(PINS),
             arguments: "",
             selection: "issue { number }",
         }
@@ -207,7 +219,7 @@ impl Field {
             number: Some(number),
             pull_request: false,
             paginated: true,
-            connection: LINKED,
+            connection: Some(LINKED),
             arguments: ", includeClosedPrs: true",
             selection: "number title state isDraft repository { nameWithOwner }",
         }
@@ -218,9 +230,20 @@ impl Field {
             number: Some(number),
             pull_request: true,
             paginated: true,
-            connection: "closingIssuesReferences",
+            connection: Some("closingIssuesReferences"),
             arguments: ", excludeUserLinked: false",
             selection: ISSUE_SELECTION,
+        }
+    }
+
+    fn branches(number: u64) -> Self {
+        Self {
+            number: Some(number),
+            pull_request: true,
+            paginated: false,
+            connection: None,
+            arguments: "",
+            selection: "head: headRefName base: baseRefName",
         }
     }
 
@@ -229,7 +252,7 @@ impl Field {
             number: Some(number),
             pull_request: false,
             paginated: false,
-            connection,
+            connection: Some(connection),
             arguments: "",
             selection,
         }
@@ -240,7 +263,7 @@ impl Field {
             number: Some(number),
             pull_request: false,
             paginated: true,
-            connection,
+            connection: Some(connection),
             arguments: "",
             selection: RELATED_SELECTION,
         }
@@ -251,7 +274,7 @@ impl Field {
             number: Some(number),
             pull_request: false,
             paginated: true,
-            connection: "timelineItems",
+            connection: Some("timelineItems"),
             arguments: ", itemTypes: [CROSS_REFERENCED_EVENT]",
             selection: MENTIONS_SELECTION,
         }
@@ -262,7 +285,7 @@ impl Field {
             number: Some(number),
             pull_request: false,
             paginated: true,
-            connection: PROJECTS,
+            connection: Some(PROJECTS),
             arguments: ", includeArchived: false",
             selection: r#"project { title url } status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }"#,
         }
@@ -434,18 +457,18 @@ fn build_query(owner: &str, name: &str, fields: &[Pending]) -> (String, Value) {
             };
             write!(query, "{subject}(number: {number}) {{ number ").expect("writing to a String");
         }
-        if item.field.paginated {
-            write!(
-                query, "{}(first: 100{}{after}) {{ totalCount pageInfo {{ hasNextPage endCursor }} nodes {{ {} }} }}",
-                item.field.connection, item.field.arguments, item.field.selection
-            ).expect("writing to a String");
-        } else {
-            write!(
-                query,
-                "{} {{ {} }}",
-                item.field.connection, item.field.selection
-            )
-            .expect("writing to a String");
+        match item.field.connection {
+            Some(connection) if item.field.paginated => {
+                write!(
+                    query, "{connection}(first: 100{}{after}) {{ totalCount pageInfo {{ hasNextPage endCursor }} nodes {{ {} }} }}",
+                    item.field.arguments, item.field.selection
+                ).expect("writing to a String");
+            }
+            Some(connection) => {
+                write!(query, "{connection} {{ {} }}", item.field.selection)
+                    .expect("writing to a String");
+            }
+            None => query.push_str(item.field.selection),
         }
         if item.field.number.is_some() {
             query.push('}');
@@ -510,7 +533,7 @@ impl Response {
             if data["number"].as_u64() != Some(number) {
                 return None;
             }
-            return data.get(field.connection);
+            return field.connection.map_or(Some(data), |key| data.get(key));
         }
         Some(data)
     }

@@ -1,7 +1,7 @@
-mod closing_issues;
 mod discussion;
 mod discussion_markers;
 mod issue_details;
+mod pull_development;
 
 use std::{fs, path::Path, time::Duration};
 
@@ -21,7 +21,6 @@ pub(super) use participants::{
     has_pending_participants, participant_candidates, save_participants,
 };
 
-pub(in crate::settings) use closing_issues::{closing_issues, save_closing_issues};
 pub(in crate::settings) use discussion::{
     discussion_comments, discussion_reviews, save_discussion,
 };
@@ -29,6 +28,7 @@ pub(in crate::settings) use discussion_markers::{discussion_markers, save_discus
 pub(in crate::settings) use issue_details::{
     issue_details, issue_links, save_issue_details, save_issue_links,
 };
+pub(in crate::settings) use pull_development::{pull_development, save_pull_development};
 
 type DbResult<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -41,7 +41,7 @@ enum Kind {
     Alert,
     PullReviews,
     IssueDetails,
-    PullClosingIssues,
+    PullDevelopment,
     DiscussionMarkers,
 }
 

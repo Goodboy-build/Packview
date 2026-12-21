@@ -75,19 +75,28 @@ describe('pull request discussion IPC', () => {
   })
 })
 
-describe('pull request closing issues IPC', () => {
-  it('loads the cached links and refreshes the same PR on demand', async () => {
-    vi.mocked(invoke).mockClear().mockResolvedValueOnce(null).mockResolvedValueOnce([])
+describe('pull request development IPC', () => {
+  it('loads cached details and refreshes the branches and links for the same PR', async () => {
+    const development = {
+      branches: {
+        head: 'fix/notes',
+        base: 'main'
+      },
+      issues: [],
+      linksStale: false
+    }
 
-    await expect(workspaceClient.loadPullClosingIssues('pack/repo', 42)).resolves.toBeNull()
-    await expect(workspaceClient.refreshPullClosingIssues('pack/repo', 42)).resolves.toEqual([])
+    vi.mocked(invoke).mockClear().mockResolvedValueOnce(null).mockResolvedValueOnce(development)
+
+    await expect(workspaceClient.loadPullDevelopment('pack/repo', 42)).resolves.toBeNull()
+    await expect(workspaceClient.refreshPullDevelopment('pack/repo', 42)).resolves.toEqual(development)
     const target = {
       fullName: 'pack/repo',
       number: 42
     }
 
-    expect(invoke).toHaveBeenNthCalledWith(1, 'load_pull_closing_issues', target)
-    expect(invoke).toHaveBeenNthCalledWith(2, 'refresh_pull_closing_issues', target)
+    expect(invoke).toHaveBeenNthCalledWith(1, 'load_pull_development', target)
+    expect(invoke).toHaveBeenNthCalledWith(2, 'refresh_pull_development', target)
   })
 })
 

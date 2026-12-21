@@ -1,25 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 
-import type { ClosingIssue } from '@/lib/bindings'
+import type { PullRequestDevelopment } from '@/lib/bindings'
 
 import { workspaceClient } from '@/lib/workspace-client'
 
-interface ClosingIssuesState {
+interface PullDevelopmentState {
   key: string
-  issues: ClosingIssue[] | null
+  development: PullRequestDevelopment | null
   stale: boolean
 }
 
-interface ClosingIssuesRequest {
+interface PullDevelopmentRequest {
   key: string
-  cached: Promise<ClosingIssue[] | null>
-  fresh?: Promise<ClosingIssue[]>
+  cached: Promise<PullRequestDevelopment | null>
+  fresh?: Promise<PullRequestDevelopment>
 }
 
-export function usePullClosingIssues(repositoryId: number | undefined, fullName: string, number: number | null) {
-  const [state, setState] = useState<ClosingIssuesState>()
-  const request = useRef<ClosingIssuesRequest | null>(null)
+export function usePullDevelopment(repositoryId: number | undefined, fullName: string, number: number | null) {
+  const [state, setState] = useState<PullDevelopmentState>()
+  const request = useRef<PullDevelopmentRequest | null>(null)
   const key = number === null ? null : `${repositoryId ?? ''}:${fullName}:${number}`
 
   useEffect(() => {
@@ -32,12 +32,12 @@ export function usePullClosingIssues(repositoryId: number | undefined, fullName:
     if (request.current?.key !== key) {
       request.current = {
         key,
-        cached: workspaceClient.loadPullClosingIssues(fullName, number).catch(() => null)
+        cached: workspaceClient.loadPullDevelopment(fullName, number).catch(() => null)
       }
     }
 
     const active = request.current
-    void active.cached.then(async issues => {
+    void active.cached.then(async development => {
       if (!current) {
         return
       }
@@ -45,7 +45,7 @@ export function usePullClosingIssues(repositoryId: number | undefined, fullName:
       const online = navigator.onLine
       setState({
         key,
-        issues,
+        development,
         stale: !online
       })
 
@@ -54,12 +54,12 @@ export function usePullClosingIssues(repositoryId: number | undefined, fullName:
       }
 
       try {
-        active.fresh ??= workspaceClient.refreshPullClosingIssues(fullName, number)
+        active.fresh ??= workspaceClient.refreshPullDevelopment(fullName, number)
         const fresh = await active.fresh
         if (current) {
           setState({
             key,
-            issues: fresh,
+            development: fresh,
             stale: false
           })
         }
@@ -67,7 +67,7 @@ export function usePullClosingIssues(repositoryId: number | undefined, fullName:
         if (current) {
           setState({
             key,
-            issues,
+            development,
             stale: true
           })
         }

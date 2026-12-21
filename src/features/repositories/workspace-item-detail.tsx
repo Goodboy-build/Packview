@@ -10,6 +10,7 @@ import { ItemDetail } from '@/features/detail/item-detail'
 import { MarkdownConversationContext } from '@/features/detail/markdown'
 import { useDiscussionMarkers } from '@/features/detail/use-discussion-markers'
 import { useIssueDetails } from '@/features/detail/use-issue-details'
+import { usePullDevelopment } from '@/features/detail/use-pull-development'
 import { usePullDiscussion } from '@/features/detail/use-pull-discussion'
 import { workspaceClient } from '@/lib/workspace-client'
 
@@ -33,6 +34,7 @@ export function WorkspaceItemDetail({
   const snapshot = workspace.repositories.find(({ repository }) => repository.fullName === item.repo)
   const isPull = item.kind === 'pull' && !pending
   const isIssue = item.kind === 'issue'
+  const pullDevelopment = usePullDevelopment(item.repositoryId, item.repo, isPull ? item.number : null)
   const pullDiscussion = usePullDiscussion(
     isPull ? item.repo : null, isPull ? item.number : null, workspace.repositories, workspace.refreshPullDiscussion
   )
@@ -88,6 +90,8 @@ export function WorkspaceItemDetail({
         comments={loadingDiscussionMarkers ? [] : comments}
         reviews={loadingDiscussionMarkers ? undefined : pullDiscussion?.reviews}
         discussionMarkers={discussionMarkers}
+        pullDevelopment={pullDevelopment?.development}
+        pullDevelopmentStale={pullDevelopment?.stale}
         issueDetails={issueDetails.details}
         issueDetailsLoading={issueDetails.loading}
         linkedItemPending={pending}

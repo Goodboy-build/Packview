@@ -1,8 +1,6 @@
-import type { FeedItem } from '@/features/overview/feed-items'
 import type { ClosingIssue } from '@/lib/bindings'
 
 import { IssueLinkList } from './issue-details'
-import { usePullClosingIssues } from './use-pull-closing-issues'
 
 interface DevelopmentLinksProps {
   issues: readonly ClosingIssue[]
@@ -33,24 +31,5 @@ export function DevelopmentLinks({ issues, repository, state, stale, onOpenRelat
         onOpenRelatedUrl={onOpenRelatedUrl}
       />
     </section>
-  )
-}
-
-interface PullDevelopmentProps {
-  item: FeedItem
-  onOpenRelatedUrl?: (url: string, origin?: HTMLElement) => Promise<void>
-}
-
-export function PullDevelopment({ item, onOpenRelatedUrl }: PullDevelopmentProps) {
-  const closing = usePullClosingIssues(item.repositoryId, item.repo, item.number)
-
-  return (
-    <DevelopmentLinks
-      issues={closing?.issues ?? []}
-      repository={item.repo}
-      state={item.state}
-      stale={closing?.stale}
-      onOpenRelatedUrl={onOpenRelatedUrl}
-    />
   )
 }

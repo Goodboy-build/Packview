@@ -1,8 +1,8 @@
 use crate::models::{
-    ClosingIssue, DiscussionMarker, Issue, IssueComment, IssueLinkPatch, IssueRelationships,
-    LinkedPullRequest, PageValidator, ParticipantCandidate, ParticipantPatch, PreferenceChange,
-    PullDiscussion, PullRequest, PullReviewEntry, Repository, RepositoryDelta, RepositorySnapshot,
-    Workspace, WorkspacePreferences,
+    DiscussionMarker, Issue, IssueComment, IssueLinkPatch, IssueRelationships, LinkedPullRequest,
+    PageValidator, ParticipantCandidate, ParticipantPatch, PreferenceChange, PullDiscussion,
+    PullRequest, PullRequestDevelopment, PullReviewEntry, Repository, RepositoryDelta,
+    RepositorySnapshot, Workspace, WorkspacePreferences,
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{
@@ -231,23 +231,23 @@ impl SettingsStore {
         })
     }
 
-    pub fn closing_issues(
+    pub fn pull_development(
         &self,
         repository: &Repository,
         number: u64,
-    ) -> Result<Option<Vec<ClosingIssue>>, String> {
-        self.with_database(|connection| cache::closing_issues(connection, repository, number))
+    ) -> Result<Option<PullRequestDevelopment>, String> {
+        self.with_database(|connection| cache::pull_development(connection, repository, number))
     }
 
-    pub fn save_closing_issues(
+    pub fn save_pull_development(
         &self,
         repository: &Repository,
         number: u64,
         started_at: String,
-        issues: Vec<ClosingIssue>,
-    ) -> Result<Vec<ClosingIssue>, String> {
+        development: PullRequestDevelopment,
+    ) -> Result<PullRequestDevelopment, String> {
         self.with_database(|connection| {
-            cache::save_closing_issues(connection, repository, number, started_at, issues)
+            cache::save_pull_development(connection, repository, number, started_at, development)
         })
     }
 

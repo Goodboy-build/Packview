@@ -613,33 +613,46 @@ fn workspace_lifecycle_with_fake_cli() {
     fs::remove_file(directory.join("markers-empty")).unwrap();
 
     assert_eq!(request_count("closing-issues-requests"), 0);
-    assert!(cached_pull_closing_issues(&reopened, "acme/demo", 5)
+    assert!(cached_pull_development(&reopened, "acme/demo", 5)
         .unwrap()
         .is_none());
-    assert!(refresh_closing_issues(&reopened, "acme/demo", 3).is_err());
+    assert!(refresh_development(&reopened, "acme/demo", 3).is_err());
     assert_eq!(request_count("closing-issues-requests"), 0);
-    let links = refresh_closing_issues(&reopened, "ACME/Demo", 5).unwrap();
+    let development = refresh_development(&reopened, "ACME/Demo", 5).unwrap();
+    let branches = development.branches.as_ref().unwrap();
+    assert_eq!(branches.head, "fix/service");
+    assert_eq!(branches.base, "main");
+    let links = development.issues.as_ref().unwrap();
     assert_eq!(links[0].number, 27);
     assert_eq!(links[0].repository, "acme/service");
     assert_eq!(links[0].url, "https://github.com/acme/service/issues/27");
     assert_eq!(request_count("closing-issues-requests"), 1);
 
     fs::write(directory.join("closing-issues-offline"), "").unwrap();
-    assert!(refresh_closing_issues(&reopened, "acme/demo", 5).is_err());
+    assert!(refresh_development(&reopened, "acme/demo", 5).is_err());
     let cold = SettingsStore::new(directory.join(".packview"));
     assert_eq!(
-        cached_pull_closing_issues(&cold, "acme/demo", 5).unwrap(),
-        Some(links)
+        cached_pull_development(&cold, "acme/demo", 5).unwrap(),
+        Some(development.clone())
     );
     fs::remove_file(directory.join("closing-issues-offline")).unwrap();
+    fs::write(directory.join("closing-issues-unavailable"), "").unwrap();
+    let partial = refresh_development(&reopened, "acme/demo", 5).unwrap();
+    assert!(partial.links_stale);
+    assert_eq!(partial.issues.as_ref(), Some(links));
+    assert_eq!(partial.branches.as_ref().unwrap().base, "release/2");
+    fs::remove_file(directory.join("closing-issues-unavailable")).unwrap();
     fs::write(directory.join("closing-issues-empty"), "").unwrap();
-    assert!(refresh_closing_issues(&reopened, "acme/demo", 5)
-        .unwrap()
-        .is_empty());
+    fs::write(directory.join("branches-unavailable"), "").unwrap();
+    let refreshed = refresh_development(&reopened, "acme/demo", 5).unwrap();
+    assert!(!refreshed.links_stale);
+    assert_eq!(refreshed.issues, Some(Vec::new()));
+    assert_eq!(refreshed.branches, partial.branches);
     assert_eq!(
-        cached_pull_closing_issues(&cold, "acme/demo", 5).unwrap(),
-        Some(Vec::new())
+        cached_pull_development(&cold, "acme/demo", 5).unwrap(),
+        Some(refreshed.clone())
     );
+    fs::remove_file(directory.join("branches-unavailable")).unwrap();
 
     fs::write(directory.join("replaced"), "").unwrap();
     service.prepare(std::slice::from_ref(&repo));
@@ -658,10 +671,10 @@ fn workspace_lifecycle_with_fake_cli() {
         .unwrap_err()
         .contains("different repository"));
     assert_eq!(request_count("discussion-comments"), discussions);
-    assert!(refresh_closing_issues(&reopened, "acme/demo", 5).is_err());
+    assert!(refresh_development(&reopened, "acme/demo", 5).is_err());
     assert_eq!(
-        cached_pull_closing_issues(&reopened, "acme/demo", 5).unwrap(),
-        Some(Vec::new())
+        cached_pull_development(&reopened, "acme/demo", 5).unwrap(),
+        Some(refreshed)
     );
     assert!(refresh_markers(&reopened, "acme/demo", 5, true).is_err());
     assert_eq!(

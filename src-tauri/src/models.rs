@@ -126,6 +126,23 @@ pub(crate) struct ClosingIssue {
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub(crate) struct PullRequestBranches {
+    pub head: String,
+    pub base: String,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PullRequestDevelopment {
+    pub branches: Option<PullRequestBranches>,
+    pub issues: Option<Vec<ClosingIssue>>,
+    #[serde(default)]
+    pub links_stale: bool,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum RelatedIssueKind {

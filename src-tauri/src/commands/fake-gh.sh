@@ -67,11 +67,26 @@ case "$endpoint" in
             *closingIssuesReferences*)
                 printf '%s\n' "$input" >> "$PATH/closing-issues-requests"
                 [ ! -f "$PATH/closing-issues-offline" ] || exit 1
+                case "$input" in
+                    *'head: headRefName base: baseRefName'*) ;;
+                    *) exit 1 ;;
+                esac
                 closing='{"totalCount":1,"nodes":[{"number":27,"title":"Fix the service","state":"OPEN","repository":{"nameWithOwner":"acme/service"}}],"pageInfo":{"hasNextPage":false,"endCursor":null}}'
+                branches='{"number":5,"head":"fix/service","base":"main"}'
+                errors=''
                 if [ -f "$PATH/closing-issues-empty" ]; then
                     closing="$empty"
                 fi
-                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":5,"closingIssuesReferences":%s}}}}\n' "$id" "$closing"
+                if [ -f "$PATH/closing-issues-unavailable" ]; then
+                    closing='null'
+                    branches='{"number":5,"head":"fix/service","base":"release/2"}'
+                    errors=',"errors":[{"path":["repository","p0","closingIssuesReferences"]}]'
+                elif [ -f "$PATH/branches-unavailable" ]; then
+                    branches='null'
+                    errors=',"errors":[{"path":["repository","p1","head"]}]'
+                fi
+                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":5,"closingIssuesReferences":%s},"p1":%s}}%s}\n' "$id" "$closing" "$branches" "$errors"
+                [ -z "$errors" ]
                 exit
                 ;;
             *projectItems*closedByPullRequestsReferences*|*closedByPullRequestsReferences*projectItems*)
