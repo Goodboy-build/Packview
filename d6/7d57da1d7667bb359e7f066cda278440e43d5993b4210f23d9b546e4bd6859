@@ -1,0 +1,23 @@
+src/features/detail/__tests__/item-detail.test.ts
+  s_3384bcfb6c397b::t_4ec1a6c1615d7b 289-290,310
+src/features/detail/issue-reference-lists.tsx
+  s_3384bcfb6c397b::t_ecd039e92eaa00 2,73,76,78,80,86-87,94-97,99-104,106-130,132,137,192,225
+docs/usage.md
+  s_3384bcfb6c397b::t_ecd039e92eaa00 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d67d57da1d7667bb359e7f066cda278440e43d5993b4210f23d9b546e4bd6859",
+  "prompts": {},
+  "sessions": {
+    "s_3384bcfb6c397b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a8c-3b09-78d2-97ff-1767c20f51d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
