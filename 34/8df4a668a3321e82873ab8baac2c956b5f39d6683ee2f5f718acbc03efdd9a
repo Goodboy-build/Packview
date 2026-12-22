@@ -1,0 +1,37 @@
+src-tauri/src/commands/tests.rs
+  s_3384bcfb6c397b::t_1c47ff6819c36d 35-36,61,67
+  s_3384bcfb6c397b::t_290e8f834fe4ee 34,37-57,59
+  s_3384bcfb6c397b::t_3622bb529d577b 18-33,58,60,62-66,68-77
+src-tauri/src/settings.rs
+  s_3384bcfb6c397b::t_34142003a147c1 168-172,176-177
+  s_3384bcfb6c397b::t_6ea3d510f24546 173-175
+src-tauri/src/settings/cache.rs
+  s_3384bcfb6c397b::t_6ea3d510f24546 322-326
+  s_3384bcfb6c397b::t_34142003a147c1 313-315,321,327-342
+src-tauri/src/commands.rs
+  s_b75025e6e78fd1::t_68f36f8edd3fab 916
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "348df4a668a3321e82873ab8baac2c956b5f39d6683ee2f5f718acbc03efdd9a",
+  "prompts": {},
+  "sessions": {
+    "s_3384bcfb6c397b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a8c-3b09-78d2-97ff-1767c20f51d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_b75025e6e78fd1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29dd1-f6bf-7143-bf8b-7b78bb1340bc",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
