@@ -2,10 +2,9 @@ import { type ComponentProps,createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import type { FeedItem } from '../feed-items'
-
+import { type FeedItem, hasIncompletePersonalActivity } from '../feed-items'
 import { Overview } from '../overview'
-import { hasIncompletePersonalActivity, supportsPersonalFilter } from '../personal-feed-filter'
+import { supportsPersonalFilter } from '../personal-feed-filter'
 
 function renderOverview(props: Partial<ComponentProps<typeof Overview>> = {}) {
   return renderToStaticMarkup(createElement(Overview, {
@@ -97,6 +96,14 @@ describe('overview personal filters', () => {
       ...issue,
       assignees: []
     }], '', 'issue', 'open')).toBe(false)
+
+    const closedIssue = {
+      ...issue,
+      state: 'closed'
+    }
+
+    expect(hasIncompletePersonalActivity([closedIssue], 'DOCS #5', 'all', 'all')).toBe(false)
+    expect(hasIncompletePersonalActivity([closedIssue], 'DOCS #5', 'issue', 'closed')).toBe(true)
   })
 })
 

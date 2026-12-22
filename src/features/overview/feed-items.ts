@@ -1,4 +1,6 @@
-import type { AlertsAvailability, IssueMilestone, Label, PullRequestCheckState, RepositorySnapshot } from '@/lib/bindings'
+import type {
+  AlertsAvailability, Issue, IssueMilestone, Label, PullRequest, PullRequestCheckState, Repository, RepositorySnapshot
+} from '@/lib/bindings'
 
 export type FeedKind = 'issue' | 'pull' | 'release' | 'alert'
 
@@ -48,73 +50,113 @@ export function canShowCachedAlerts(availability?: AlertsAvailability) {
   return availability !== 'disabled' && availability !== 'inaccessible'
 }
 
-export function collectFeedItems(snapshots: readonly RepositorySnapshot[]): FeedItem[] {
-  return snapshots.flatMap(({ repository, issues, pullRequests, releases, alerts, alertsAvailability, comments, pinnedIssueNumbers }) => {
-    const repo = repository.fullName
-    const pinnedIssues = new Set(pinnedIssueNumbers)
-    const commentsByIssue = new Map<number, string[]>()
-    for (const comment of comments) {
-      const existing = commentsByIssue.get(comment.issueNumber)
-      if (existing) {
-        existing.push(comment.body)
-      } else {
-        commentsByIssue.set(comment.issueNumber, [comment.body])
-      }
-    }
+export function issueFeedItem(
+  { id: repositoryId, fullName: repo }: Repository,
+  issue: Issue,
+  pinned: boolean,
+  commentText?: string
+): FeedItem {
+  return {
+    ...issue,
+    id: `${repo}:issue:${issue.number}`,
+    repo,
+    kind: 'issue',
+    repositoryId,
+    pinned,
+    state: issue.state.toLowerCase(),
+    commentText,
+    tag: null,
+    severity: null
+  }
+}
 
-    return [
-      ...issues.map((issue): FeedItem => ({
-        ...issue,
-        id: `${repo}:issue:${issue.number}`,
-        repo,
-        kind: 'issue',
-        repositoryId: repository.id,
-        pinned: pinnedIssues.has(issue.number),
-        state: issue.state.toLowerCase(),
-        commentText: commentsByIssue.get(issue.number)?.join(' '),
-        tag: null,
-        severity: null
-      })),
-      ...pullRequests.map((pull): FeedItem => ({
-        ...pull,
-        id: `${repo}:pull:${pull.number}`,
-        repo,
-        kind: 'pull',
-        repositoryId: repository.id,
-        state: pull.mergedAt ? 'merged' : pullState(pull.state, pull.draft),
-        tag: null,
-        severity: null
-      })),
-      ...releases.map((release): FeedItem => ({
-        ...release,
-        id: `${repo}:release:${release.id}`,
-        repo,
-        kind: 'release',
-        number: null,
-        title: release.name || release.tagName,
-        labels: [],
-        state: release.draft ? 'draft' : releaseState(release.prerelease),
-        updatedAt: release.publishedAt ?? release.createdAt,
-        tag: release.tagName,
-        severity: null
-      })),
-      ...alerts.filter(alert => canShowCachedAlerts(alertsAvailability) && alert.state.toLowerCase() === 'open').map((alert): FeedItem => ({
-        ...alert,
-        id: `${repo}:alert:${alert.number}`,
-        repo,
-        kind: 'alert',
-        state: alert.state.toLowerCase(),
-        severity: alert.severity.toLowerCase(),
-        body: null,
-        author: null,
-        labels: [],
-        tag: alert.packageName
-      }))
-    ]
-  }).map(item => ({
+export function pullFeedItem({ id: repositoryId, fullName: repo }: Repository, pull: PullRequest): FeedItem {
+  return {
+    ...pull,
+    id: `${repo}:pull:${pull.number}`,
+    repo,
+    kind: 'pull',
+    repositoryId,
+    state: pull.mergedAt ? 'merged' : pullState(pull.state, pull.draft),
+    tag: null,
+    severity: null
+  }
+}
+
+interface TimedFeedItem {
+  item: FeedItem
+  timestamp: number
+}
+
+// Workspace updates replace snapshots when repository data changes.
+const repositoryFeed = new WeakMap<RepositorySnapshot, readonly TimedFeedItem[]>()
+
+function collectRepositoryFeed(snapshot: RepositorySnapshot) {
+  const cached = repositoryFeed.get(snapshot)
+  if (cached) {
+    return cached
+  }
+
+  const { repository, issues, pullRequests, releases, alerts, alertsAvailability, comments, pinnedIssueNumbers } = snapshot
+  const repo = repository.fullName
+  const pinnedIssues = new Set(pinnedIssueNumbers)
+  const commentsByIssue = new Map<number, string[]>()
+  for (const comment of comments) {
+    const existing = commentsByIssue.get(comment.issueNumber)
+    if (existing) {
+      existing.push(comment.body)
+    } else {
+      commentsByIssue.set(comment.issueNumber, [comment.body])
+    }
+  }
+
+  const openAlerts = canShowCachedAlerts(alertsAvailability)
+    ? alerts.filter(alert => alert.state.toLowerCase() === 'open')
+    : []
+
+  const entries = [
+    ...issues.map(issue => {
+      const commentText = commentsByIssue.get(issue.number)?.join(' ')
+      return issueFeedItem(repository, issue, pinnedIssues.has(issue.number), commentText)
+    }),
+    ...pullRequests.map(pull => pullFeedItem(repository, pull)),
+    ...releases.map((release): FeedItem => ({
+      ...release,
+      id: `${repo}:release:${release.id}`,
+      repo,
+      kind: 'release',
+      number: null,
+      title: release.name || release.tagName,
+      labels: [],
+      state: release.draft ? 'draft' : releaseState(release.prerelease),
+      updatedAt: release.publishedAt ?? release.createdAt,
+      tag: release.tagName,
+      severity: null
+    })),
+    ...openAlerts.map((alert): FeedItem => ({
+      ...alert,
+      id: `${repo}:alert:${alert.number}`,
+      repo,
+      kind: 'alert',
+      state: 'open',
+      severity: alert.severity.toLowerCase(),
+      body: null,
+      author: null,
+      labels: [],
+      tag: alert.packageName
+    }))
+  ].map(item => ({
     item,
     timestamp: Date.parse(item.updatedAt) || 0
-  })).sort((left, right) => right.timestamp - left.timestamp || left.item.id.localeCompare(right.item.id))
+  }))
+
+  repositoryFeed.set(snapshot, entries)
+  return entries
+}
+
+export function collectFeedItems(snapshots: readonly RepositorySnapshot[]): FeedItem[] {
+  return snapshots.flatMap(collectRepositoryFeed)
+    .sort((left, right) => right.timestamp - left.timestamp || left.item.id.localeCompare(right.item.id))
     .map(({ item }) => item)
 }
 
@@ -179,10 +221,10 @@ export function countFeedItems(items: readonly FeedItem[], kind: FeedKind | 'all
   return counts
 }
 
-export function searchFeed(items: readonly FeedItem[], query: string, kind: FeedKind | 'all', state: FeedState) {
+function feedSearchPredicate(query: string, kind: FeedKind | 'all', state: FeedState) {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const stateFilter = kind === 'all' ? 'open' : state
-  return items.filter(item => {
+  return (item: FeedItem) => {
     if (kind !== 'all' && item.kind !== kind) {
       return false
     }
@@ -202,7 +244,20 @@ export function searchFeed(items: readonly FeedItem[], query: string, kind: Feed
     ].join(' ').toLowerCase()
 
     return terms.every(term => haystack.includes(term))
-  })
+  }
+}
+
+export function searchFeed(items: readonly FeedItem[], query: string, kind: FeedKind | 'all', state: FeedState) {
+  return items.filter(feedSearchPredicate(query, kind, state))
+}
+
+export function hasIncompletePersonalActivity(items: readonly FeedItem[], query: string, kind: FeedKind | 'all', state: FeedState) {
+  if (kind !== 'all' && kind !== 'issue') {
+    return false
+  }
+
+  const matchesSearch = feedSearchPredicate(query, kind, state)
+  return items.some(item => item.kind === 'issue' && item.assignees === undefined && matchesSearch(item))
 }
 
 export function splitPinnedIssues(items: readonly FeedItem[]) {

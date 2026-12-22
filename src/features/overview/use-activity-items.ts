@@ -5,6 +5,10 @@ import type { RepositorySnapshot } from '@/lib/bindings'
 import { collectFeedItems } from './feed-items'
 
 export function sameActivity(left: RepositorySnapshot, right: RepositorySnapshot) {
+  if (left === right) {
+    return true
+  }
+
   const leftPins = left.pinnedIssueNumbers ?? []
   const rightPins = right.pinnedIssueNumbers ?? []
   return left.repository.id === right.repository.id && left.repository.fullName === right.repository.fullName

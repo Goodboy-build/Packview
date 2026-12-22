@@ -28,6 +28,27 @@ const relativeTime = new Intl.RelativeTimeFormat(undefined, {
   style: 'short'
 })
 
+function recentActivityItems(items: readonly FeedItem[], repository?: string | null) {
+  const scope = repository?.toLowerCase()
+  if (!scope) {
+    return items.slice(0, rowLimit)
+  }
+
+  const recent: FeedItem[] = []
+  for (const item of items) {
+    if (item.repo.toLowerCase() !== scope) {
+      continue
+    }
+
+    recent.push(item)
+    if (recent.length === rowLimit) {
+      break
+    }
+  }
+
+  return recent
+}
+
 function activityDate(timestamp: string, now: Date) {
   const minutes = Math.trunc((Date.parse(timestamp) - now.getTime()) / 60_000)
   if (!Number.isFinite(minutes) || Math.abs(minutes) >= 30 * 1440) {
@@ -68,8 +89,7 @@ export function RecentActivity({
   items, repository, onClearScope, onSelect, selectedItemId, activityFilterLabel, loadingPullChecks, now = new Date()
 }: RecentActivityProps) {
   const headingId = useId()
-  const scope = repository?.toLowerCase()
-  const recent = (scope ? items.filter(item => item.repo.toLowerCase() === scope) : items).slice(0, rowLimit)
+  const recent = recentActivityItems(items, repository)
   const scopeLabel = activityFilterLabel || repository || 'Across repositories'
   const footerScope = repository
     ? [repository, activityFilterLabel].filter(Boolean).join(' · ')
