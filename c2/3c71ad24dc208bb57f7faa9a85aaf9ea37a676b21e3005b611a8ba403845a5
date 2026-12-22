@@ -1,0 +1,21 @@
+src/features/repositories/use-visible-pull-checks.ts
+  s_3384bcfb6c397b::t_10babc3c8a0585 1-108
+src/features/repositories/use-workspace.ts
+  s_3384bcfb6c397b::t_10babc3c8a0585 18,89-91,173-174,190,193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c23c71ad24dc208bb57f7faa9a85aaf9ea37a676b21e3005b611a8ba403845a5",
+  "prompts": {},
+  "sessions": {
+    "s_3384bcfb6c397b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a8c-3b09-78d2-97ff-1767c20f51d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
