@@ -1,0 +1,19 @@
+AGENTS.md
+  s_3384bcfb6c397b::t_042bd2a2955bb9 3,5,7-9,11,13-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ccd2e590f9d6036b68eb1f5c6f104f18fa0f4e1227851f8f0d2e4f750c84a6b1",
+  "prompts": {},
+  "sessions": {
+    "s_3384bcfb6c397b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a8c-3b09-78d2-97ff-1767c20f51d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
