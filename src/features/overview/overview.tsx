@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useHotkeys } from 'react-hotkeys-hook'
 import { Button } from '@base-ui/react/button'
 import { Input } from '@base-ui/react/input'
 import {
@@ -225,19 +226,16 @@ export function Overview({
     return personalCounts
   }, [items, kind, personalItems, personalMode, state, stateFilter])
 
-  useEffect(() => {
-    function focusSearch(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
-        event.preventDefault()
-        if (!modalDetailOpen) {
-          search.current?.focus()
-          search.current?.select()
-        }
-      }
+  useHotkeys('meta+f, ctrl+f', () => {
+    if (!modalDetailOpen) {
+      search.current?.focus()
+      search.current?.select()
     }
-
-    window.addEventListener('keydown', focusSearch)
-    return () => window.removeEventListener('keydown', focusSearch)
+  }, {
+    enableOnFormTags: true,
+    enableOnContentEditable: true,
+    preventDefault: true,
+    useKey: true
   }, [modalDetailOpen])
 
   useEffect(() => {

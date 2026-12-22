@@ -7,11 +7,12 @@ use crate::{
         participants::ParticipantRequest,
     },
     models::{
-        AlertsAvailability, CheckStatus, ClosingIssue, DiscussionMarker, Issue, IssueComment,
-        IssueDetailSection, IssueLinkPatch, IssueRelationships, PageValidator, ParticipantDelta,
-        ParticipantPatch, PreferenceChange, PullDiscussion, PullRequest, PullRequestCheckState,
-        PullRequestCheckUpdate, PullReviewEntry, RateLimits, Repository, RepositoryDelta,
-        RepositoryPage, RepositorySnapshot, SyncStatus, Workspace, WorkspacePreferences,
+        AlertsAvailability, CheckStatus, DiscussionMarker, Issue, IssueComment, IssueDetailSection,
+        IssueLinkPatch, IssueRelationships, PageValidator, ParticipantDelta, ParticipantPatch,
+        PreferenceChange, PullDiscussion, PullRequest, PullRequestCheckState,
+        PullRequestCheckUpdate, PullRequestDevelopment, PullReviewEntry, RateLimits, Repository,
+        RepositoryDelta, RepositoryPage, RepositorySnapshot, SyncStatus, Workspace,
+        WorkspacePreferences,
     },
     settings::{
         DeltaCheckpoint, DiscussionUpdate, SettingsStore, SyncCheckpoints, SyncReplacements,
@@ -920,52 +921,53 @@ fn cached_issue_numbers(
 }
 
 #[tauri::command]
-pub(crate) async fn load_pull_closing_issues(
+pub(crate) async fn load_pull_development(
     store: State<'_, SettingsStore>,
     full_name: String,
     number: u64,
-) -> Result<Option<Vec<ClosingIssue>>, String> {
+) -> Result<Option<PullRequestDevelopment>, String> {
     let store = store.inner().clone();
-    background(move || cached_pull_closing_issues(&store, &full_name, number)).await
+    background(move || cached_pull_development(&store, &full_name, number)).await
 }
 
-fn cached_pull_closing_issues(
+fn cached_pull_development(
     store: &SettingsStore,
     full_name: &str,
     number: u64,
-) -> Result<Option<Vec<ClosingIssue>>, String> {
+) -> Result<Option<PullRequestDevelopment>, String> {
     let repository = store.repository(full_name)?;
     require_cached_pull_request(store, &repository, number)?;
-    store.closing_issues(&repository, number)
+    store.pull_development(&repository, number)
 }
 
 #[tauri::command]
-pub(crate) async fn refresh_pull_closing_issues(
+pub(crate) async fn refresh_pull_development(
     store: State<'_, SettingsStore>,
     full_name: String,
     number: u64,
-) -> Result<Vec<ClosingIssue>, String> {
+) -> Result<PullRequestDevelopment, String> {
     let store = store.inner().clone();
-    background(move || refresh_closing_issues(&store, &full_name, number)).await
+    background(move || refresh_development(&store, &full_name, number)).await
 }
 
-fn refresh_closing_issues(
+fn refresh_development(
     store: &SettingsStore,
     full_name: &str,
     number: u64,
-) -> Result<Vec<ClosingIssue>, String> {
+) -> Result<PullRequestDevelopment, String> {
     let repository = store.repository(full_name)?;
     require_cached_pull_request(store, &repository, number)?;
     let started_at = OffsetDateTime::now_utc()
         .format(&Rfc3339)
         .map_err(|error| error.to_string())?;
-    let issues = github::issue_links::closing_issues(&repository.full_name, repository.id, number)?;
+    let development =
+        github::issue_links::pull_development(&repository.full_name, repository.id, number)?;
 
     let lock = store.repository_lock(full_name)?;
     let _guard = lock.lock().map_err(|error| error.to_string())?;
     require_repository_identity(&repository, &store.repository(full_name)?)?;
     require_cached_pull_request(store, &repository, number)?;
-    store.save_closing_issues(&repository, number, started_at, issues)
+    store.save_pull_development(&repository, number, started_at, development)
 }
 
 #[tauri::command]

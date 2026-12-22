@@ -286,6 +286,8 @@ describe('ItemDetail issue relationships', () => {
     expect(children).toMatch(/aria-expanded="true"[^>]*aria-controls="([^"]+)".*?<ul[^>]*id="\1"/s)
     expect(children).toContain('role="list"')
     expect(children.split('</button>')[0]).toContain('>2</span>')
+    expect(children.indexOf('>Hide closed<')).toBeGreaterThan(children.indexOf('</button>'))
+    expect(children).toMatch(/role="switch"[^>]*aria-checked="false"/)
     const childRows = children.slice(children.indexOf('<ul'))
     const childButtons = Array.from(childRows.matchAll(/<button[^>]*>.*?<\/button>/gs), match => match[0])
     expect(childButtons).toHaveLength(2)
@@ -305,6 +307,7 @@ describe('ItemDetail issue relationships', () => {
     const mentioning = markup.slice(markup.lastIndexOf('<button', mentions), comments)
     expect(mentioning).toMatch(/aria-expanded="true"[^>]*aria-controls="([^"]+)".*?<ul[^>]*id="\1"/s)
     expect(mentioning.split('</button>')[0]).toContain('>2</span>')
+    expect(mentioning).not.toContain('role="switch"')
     expect(mentioning).toContain('Refine focus restoration across long filtered workspace search results')
     expect(mentioning).toContain('#93')
     expect(mentioning).not.toContain('northstar/ui')
@@ -719,7 +722,7 @@ describe('ItemDetail number copy', () => {
 
     expect(markup).toContain('>#42</span><button')
     expect(markup).toContain(`aria-label="${label}"`)
-    expect(markup).toContain('role="status"')
+    expect(markup).toContain('<span role="status" class="sr-only"></span>')
   })
 
   it('keeps the Dependabot number visible without a copy action', () => {
@@ -731,6 +734,43 @@ describe('ItemDetail number copy', () => {
     expect(markup).toContain('>#42</span>')
     expect(markup).not.toContain('Copy issue number')
     expect(markup).not.toContain('Copy pull request number')
+  })
+})
+
+describe('ItemDetail pull request branches', () => {
+  it('shows the source, copy action, and target next to the repository name above the title', () => {
+    const markup = renderToStaticMarkup(createElement(ItemDetail, {
+      item: {
+        ...issue,
+        kind: 'pull'
+      },
+      comments: [],
+      pullDevelopment: {
+        branches: {
+          head: 'fix/retain-notes',
+          base: 'release/2'
+        },
+        issues: [],
+        linksStale: false
+      },
+      canComment: false,
+      onPostComment: async () => {},
+      onOpenGitHub: async () => {},
+      onClose: () => {}
+    }))
+
+    const byline = markup.slice(markup.indexOf('>northstar/desktop</span>'), markup.indexOf('<h2'))
+    expect(byline).toMatch(/aria-label="Pull request branches".*title="fix\/retain-notes".*aria-label="Copy source branch".*title="release\/2"/s)
+  })
+
+  it('shows the repository name by itself when the branch names are unavailable', () => {
+    const markup = renderDetail([], {
+      ...issue,
+      kind: 'pull'
+    })
+
+    expect(markup).toContain('>northstar/desktop</span>')
+    expect(markup).not.toContain('Copy source branch')
   })
 })
 

@@ -14,6 +14,8 @@ fn typescript_contracts() {
         IssueProject::decl(&config),
         LinkedPullRequest::decl(&config),
         ClosingIssue::decl(&config),
+        PullRequestBranches::decl(&config),
+        PullRequestDevelopment::decl(&config),
         RelatedIssueKind::decl(&config),
         RelatedIssue::decl(&config),
         IssueMentionKind::decl(&config),

@@ -14,6 +14,10 @@ export type LinkedPullRequest = { number: number, title: string, state: string, 
 
 export type ClosingIssue = { repository: string, number: number, title: string, state: string, url: string }
 
+export type PullRequestBranches = { head: string, base: string }
+
+export type PullRequestDevelopment = { branches: PullRequestBranches | null, issues: Array<ClosingIssue> | null, linksStale: boolean }
+
 export type RelatedIssueKind = 'parent' | 'subIssue' | 'blocking' | 'blockedBy'
 
 export type RelatedIssue = { kind: RelatedIssueKind, number: number, title: string, state: string, url: string, repository: string, updatedAt?: string, private?: boolean }

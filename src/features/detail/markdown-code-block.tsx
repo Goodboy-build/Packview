@@ -16,7 +16,6 @@ export function MarkdownCodeBlock({ children }: MarkdownCodeBlockProps) {
           label='Copy code'
           getText={() => block.current?.textContent}
           className='shrink-0 text-muted-foreground'
-          statusFirst
         />
       </div>
       <pre ref={block}>{children}</pre>

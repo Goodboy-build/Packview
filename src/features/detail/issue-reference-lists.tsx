@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { Switch } from '@base-ui/react/switch'
 import { ChevronRight, Lock } from 'lucide-react'
 
 import type { IssueRelationships, RelatedIssue } from '@/lib/bindings'
@@ -69,15 +70,20 @@ interface ReferenceListProps extends Pick<IssueReferenceListsProps, 'loading' | 
   title: string
   items: readonly IssueReference[]
   mention?: boolean
+  canHideClosed?: boolean
 }
 
-function ReferenceList({ title, items, loading, repository, mention = false, onOpenRelatedUrl }: ReferenceListProps) {
+function ReferenceList({ title, items, loading, repository, mention = false, canHideClosed = false, onOpenRelatedUrl }: ReferenceListProps) {
   const id = useId()
+  const itemsId = `${id}-items`
   const [expanded, setExpanded] = useState(true)
+  const [hideClosed, setHideClosed] = useState(false)
   const [now] = useState(Date.now)
   if (!items.length) {
     return null
   }
+
+  const visibleItems = hideClosed ? items.filter(item => item.state.toLowerCase() !== 'closed') : items
 
   return (
     <section
@@ -85,34 +91,50 @@ function ReferenceList({ title, items, loading, repository, mention = false, onO
       aria-labelledby={`${id}-heading`}
       aria-busy={loading}
     >
-      <h3
-        id={`${id}-heading`}
-        className='pack-detail-block'
-      >
-        <button
-          type='button'
-          className='pack-feed-row flex min-h-9 w-full items-center gap-2 bg-card px-2.5 py-1.5 text-left text-xs font-medium'
-          aria-expanded={expanded}
-          aria-controls={`${id}-items`}
-          onClick={() => setExpanded(value => !value)}
+      <div className='pack-detail-block flex items-center bg-card'>
+        <h3
+          id={`${id}-heading`}
+          className='min-w-0 flex-1'
         >
-          <LoadingIcon
-            loading={loading}
-            className='text-muted-foreground'
+          <button
+            type='button'
+            className='pack-feed-row flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs font-medium'
+            aria-expanded={expanded}
+            aria-controls={itemsId}
+            onClick={() => setExpanded(value => !value)}
           >
-            <ChevronRight className={cn('pack-detail-chevron size-full', expanded && 'rotate-90')} />
-          </LoadingIcon>
-          {title}
-          <span className='rounded-full bg-accent px-1.5 text-[11px] tabular-nums text-muted-foreground'>{items.length}</span>
-        </button>
-      </h3>
+            <LoadingIcon
+              loading={loading}
+              className='text-muted-foreground'
+            >
+              <ChevronRight className={cn('pack-detail-chevron size-full', expanded && 'rotate-90')} />
+            </LoadingIcon>
+            {title}
+            <span className='rounded-full bg-accent px-1.5 text-[11px] tabular-nums text-muted-foreground'>{visibleItems.length}</span>
+          </button>
+        </h3>
+        {canHideClosed && (
+          <label className='relative flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 px-2.5 text-xs whitespace-nowrap text-muted-foreground'>
+            <span id={`${id}-hide-closed`}>Hide closed</span>
+            <Switch.Root
+              checked={hideClosed}
+              onCheckedChange={setHideClosed}
+              aria-labelledby={`${id}-hide-closed`}
+              aria-controls={itemsId}
+              className='inline-flex h-4 w-7 items-center rounded-full border border-input bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:transition-colors data-checked:border-ring data-checked:bg-ring'
+            >
+              <Switch.Thumb className='size-2.5 translate-x-0.5 rounded-full bg-muted-foreground motion-safe:transition-transform data-checked:translate-x-3.5 data-checked:bg-primary-foreground' />
+            </Switch.Root>
+          </label>
+        )}
+      </div>
       <ul
-        id={`${id}-items`}
+        id={itemsId}
         role='list'
         hidden={!expanded}
         className='pack-detail-rows divide-y divide-border border-t border-border'
       >
-        {items.map(item => {
+        {visibleItems.map(item => {
           const state = item.draft && item.state.toLowerCase() === 'open' ? 'draft' : item.state.toLowerCase() || 'unknown'
           const showRepository = !mention && item.repository.toLowerCase() !== repository.toLowerCase()
           const timestamp = item.timestamp ? Date.parse(item.timestamp) : Number.NaN
@@ -167,6 +189,7 @@ function ReferenceList({ title, items, loading, repository, mention = false, onO
             </li>
           )
         })}
+        {!visibleItems.length && <li className='px-2.5 py-2 text-xs text-muted-foreground'>All sub-issues are closed.</li>}
       </ul>
     </section>
   )
@@ -199,6 +222,7 @@ export function IssueReferenceLists({ details, loading = false, repository, onOp
         items={subIssues}
         loading={loading}
         repository={repository}
+        canHideClosed
         onOpenRelatedUrl={onOpenRelatedUrl}
       />
       <ReferenceList

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookMarked, Building2, CircleMinus, Folder, LayoutDashboard, Lock, TerminalSquare, UserRound } from 'lucide-react'
+import { BookMarked, Building2, ChevronDown, CircleMinus, Folder, LayoutDashboard, Lock, TerminalSquare, UserRound } from 'lucide-react'
 
 import type { Repository, RepositorySnapshot } from '@/lib/bindings'
 
@@ -46,7 +46,9 @@ function repositoryActivityColor(activity: number, now: number) {
   return 'text-muted-foreground'
 }
 
-const rowStyle = 'flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm font-medium hover:bg-accent focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:text-primary'
+const rowStyle = 'flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm font-medium focus-visible:outline-ring'
+const viewRowStyle = `${rowStyle} w-full hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:text-primary`
+const rowIconStyle = 'size-3.5 shrink-0'
 
 function groupOwnerIcon(members: readonly RepositorySnapshot[]) {
   const ownerTypes = new Set(members.flatMap(({ repository }) => {
@@ -104,12 +106,15 @@ export function WorkspaceSidebar({
       >
         <button
           type='button'
-          className={rowStyle}
+          className={viewRowStyle}
           aria-current={active === null ? 'page' : undefined}
           aria-label='Dashboard'
           onClick={() => onSelect(null)}
         >
-          <LayoutDashboard className='size-4 shrink-0 text-gold' />
+          <LayoutDashboard
+            aria-hidden='true'
+            className={cn(rowIconStyle, 'text-gold')}
+          />
           <span className='truncate'>Dashboard</span>
         </button>
         <h2 className='px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'>Repositories</h2>
@@ -127,13 +132,13 @@ export function WorkspaceSidebar({
             return (
               <section
                 key={key}
-                className='pb-2'
+                className='flex flex-col gap-px pb-2'
                 aria-label={`Repositories for ${owner}`}
               >
                 <h3>
                   <button
                     type='button'
-                    className={cn(rowStyle, 'min-h-10.5 min-w-0 font-semibold', hiddenSelection && 'bg-accent text-primary')}
+                    className={cn(viewRowStyle, 'font-semibold', hiddenSelection && 'bg-accent text-primary')}
                     aria-label={hiddenSelection ? `${owner} repositories, current repository ${hiddenSelection.fullName}` : `${owner} repositories`}
                     aria-current={(isSelected && 'page') || (hiddenSelection && 'location') || undefined}
                     title={owner}
@@ -141,15 +146,15 @@ export function WorkspaceSidebar({
                   >
                     <OwnerIcon
                       aria-hidden='true'
-                      className='size-4 shrink-0 text-muted-foreground'
+                      className={cn(rowIconStyle, 'text-muted-foreground')}
                     />
                     <span className='min-w-0 flex-1 truncate'>{owner}</span>
-                    <span className='shrink-0 text-[10px] font-medium tabular-nums text-muted-foreground'>{members.length}</span>
+                    <span className='min-w-4 shrink-0 text-center text-[10px] font-medium tabular-nums text-muted-foreground'>{members.length}</span>
                   </button>
                 </h3>
                 <ul
                   id={groupId}
-                  className='space-y-px'
+                  className='flex flex-col gap-px'
                 >
                   {visible.map(({ repository, alerts, alertsAvailability, activity }) => {
                     const name = repository.fullName.slice(repository.fullName.indexOf('/') + 1)
@@ -180,7 +185,7 @@ export function WorkspaceSidebar({
                       <li
                         key={repository.fullName}
                         className={cn(
-                          'group flex min-w-0 items-center rounded-md hover:bg-accent focus-within:bg-accent',
+                          'group flex min-w-0 items-center rounded-md hover:bg-accent focus-within:bg-accent has-data-popup-open:bg-accent',
                           isActive && 'bg-accent text-primary'
                         )}
                       >
@@ -190,7 +195,7 @@ export function WorkspaceSidebar({
                           aria-label={[repository.fullName, ...metadata].join(', ')}
                           onClick={() => onSelect(repository.fullName)}
                           title={`${repository.fullName} · ${metadata.join(' · ')}`}
-                          className='flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm font-medium focus-visible:outline-ring aria-[current=page]:font-semibold'
+                          className={cn(rowStyle, 'flex-1 aria-[current=page]:font-semibold')}
                         >
                           <LoadingIcon
                             loading={isSyncing}
@@ -217,12 +222,16 @@ export function WorkspaceSidebar({
                 {extraCount > 0 && (
                   <button
                     type='button'
-                    className='flex min-h-7 w-full items-center rounded-md pr-2 pl-7 text-left text-xs text-muted-foreground hover:bg-accent hover:text-primary focus-visible:outline-ring'
+                    className={cn(viewRowStyle, 'text-xs text-muted-foreground hover:text-primary')}
                     aria-label={expanded ? `Show less for ${owner}` : `Show ${extraCount} more ${extraCount === 1 ? 'repository' : 'repositories'} for ${owner}`}
                     aria-controls={groupId}
                     aria-expanded={expanded}
                     onClick={() => toggleOwner(key)}
                   >
+                    <ChevronDown
+                      aria-hidden='true'
+                      className={cn(rowIconStyle, expanded && 'rotate-180')}
+                    />
                     {expanded ? 'Show less' : `Show ${extraCount} more`}
                   </button>
                 )}

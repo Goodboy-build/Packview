@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
-import type { ClosingIssue, DiscussionMarker, IssueComment, IssueLinkPatch, IssueRelationships, ParticipantDelta, PreferenceChange, PullDiscussion, PullRequestCheckUpdate, PullReviewEntry, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
+import type { DiscussionMarker, IssueComment, IssueLinkPatch, IssueRelationships, ParticipantDelta, PreferenceChange, PullDiscussion, PullRequestCheckUpdate, PullRequestDevelopment, PullReviewEntry, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
 
 import { defaultWorkspacePreferences } from './workspace-preferences'
 
@@ -49,13 +49,13 @@ export const workspaceClient = {
       number,
       pull
     }),
-  loadPullClosingIssues: (fullName: string, number: number) =>
-    invoke<ClosingIssue[] | null>('load_pull_closing_issues', {
+  loadPullDevelopment: (fullName: string, number: number) =>
+    invoke<PullRequestDevelopment | null>('load_pull_development', {
       fullName,
       number
     }),
-  refreshPullClosingIssues: (fullName: string, number: number) =>
-    invoke<ClosingIssue[]>('refresh_pull_closing_issues', {
+  refreshPullDevelopment: (fullName: string, number: number) =>
+    invoke<PullRequestDevelopment>('refresh_pull_development', {
       fullName,
       number
     }),

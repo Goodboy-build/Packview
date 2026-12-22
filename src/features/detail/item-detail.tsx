@@ -1,11 +1,12 @@
 import { type FormEvent, memo, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useHotkeys } from 'react-hotkeys-hook'
 import { Button } from '@base-ui/react/button'
 import { Dialog } from '@base-ui/react/dialog'
-import { ChevronRight, ExternalLink, MessageSquare, X } from 'lucide-react'
+import { ArrowRight, ChevronRight, ExternalLink, MessageSquare, X } from 'lucide-react'
 
 import './detail-motion.css'
 
-import type { DiscussionMarker, IssueComment, IssueRelationships, LinkedPullRequest, PullReviewEntry } from '@/lib/bindings'
+import type { DiscussionMarker, IssueComment, IssueRelationships, LinkedPullRequest, PullRequestDevelopment, PullReviewEntry } from '@/lib/bindings'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatFeedDate } from '@/features/overview/feed-format'
@@ -17,12 +18,13 @@ import { workspaceClient } from '@/lib/workspace-client'
 
 import { AuthorAvatar } from './author-avatar'
 import { CopyItemNumber } from './copy-item-number'
+import { CopyTextButton } from './copy-text-button'
 import { IssueContextChips } from './issue-context-chips'
 import { IssueDetails } from './issue-details'
 import { IssueReferenceLists } from './issue-reference-lists'
 import { LabelBadge } from './label-badge'
 import { Markdown } from './markdown'
-import { PullDevelopment } from './pull-development'
+import { DevelopmentLinks } from './pull-development'
 import { discussionReason, discussionTimeline, reviewLabel } from './pull-discussion-data'
 import { VulnerabilityPanel } from './vulnerability-panel'
 
@@ -33,6 +35,8 @@ interface ItemDetailProps {
   comments: readonly IssueComment[]
   reviews?: readonly PullReviewEntry[]
   discussionMarkers?: readonly DiscussionMarker[]
+  pullDevelopment?: PullRequestDevelopment | null
+  pullDevelopmentStale?: boolean
   issueDetails?: IssueRelationships | null
   issueDetailsLoading?: boolean
   linkedItemPending?: boolean
@@ -46,7 +50,8 @@ interface ItemDetailProps {
 }
 
 export function ItemDetail({
-  item, detailTitleId, modal = false, comments, reviews, discussionMarkers, issueDetails, issueDetailsLoading, linkedItemPending, onOpenRelatedUrl,
+  item, detailTitleId, modal = false, comments, reviews, discussionMarkers, pullDevelopment, pullDevelopmentStale,
+  issueDetails, issueDetailsLoading, linkedItemPending, onOpenRelatedUrl,
   commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onClose
 }: ItemDetailProps) {
   const generatedTitleId = useId()
@@ -73,6 +78,7 @@ export function ItemDetail({
   const entries = useMemo(() => discussionTimeline(comments, reviews ?? []), [comments, reviews])
   const markers = useMemo(() => new Map(discussionMarkers?.map(marker => [marker.id, marker])), [discussionMarkers])
   const isPull = item.kind === 'pull'
+  const branches = isPull && !linkedItemPending ? pullDevelopment?.branches : undefined
   const entryLabel = isPull ? 'entry' : 'comment'
   const entriesLabel = isPull ? 'entries' : 'comments'
 
@@ -118,12 +124,6 @@ export function ItemDetail({
       aria-labelledby={titleId}
       data-item-detail=''
       data-conversation-detail={item.kind === 'issue' || isPull ? '' : undefined}
-      onKeyDown={(event) => {
-        if (!modal && event.key === 'Escape') {
-          event.stopPropagation()
-          onClose()
-        }
-      }}
     >
       <div className='pack-feed-tools flex shrink-0 items-center justify-between gap-2 border-b border-border p-2.5'>
         <span className='group/copy flex min-w-0 items-center gap-1 px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'>
@@ -165,7 +165,41 @@ export function ItemDetail({
       <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain'>
         <div className='border-b border-border p-4'>
           <div className='pack-detail-block'>
-            <p className='mb-2 break-all text-xs text-muted-foreground'>{item.repo}</p>
+            <div className='mb-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground'>
+              <span
+                className={branches ? 'max-w-[40%] shrink-0 truncate' : 'min-w-0 break-all'}
+                title={branches ? item.repo : undefined}
+              >{item.repo}</span>
+              {branches && (
+                <span
+                  role='group'
+                  aria-label='Pull request branches'
+                  className='inline-flex min-w-0 items-center gap-1'
+                >
+                  <span aria-hidden='true'>·</span>
+                  <span className='sr-only'>Source branch </span>
+                  <span
+                    className='truncate'
+                    title={branches.head}
+                  >{branches.head}</span>
+                  <CopyTextButton
+                    key={item.id}
+                    label='Copy source branch'
+                    getText={() => branches.head}
+                    className='size-5 shrink-0 [&>svg]:size-3'
+                  />
+                  <ArrowRight
+                    className='size-3 shrink-0'
+                    aria-hidden='true'
+                  />
+                  <span className='sr-only'>Target branch </span>
+                  <span
+                    className='truncate'
+                    title={branches.base}
+                  >{branches.base}</span>
+                </span>
+              )}
+            </div>
             <h2
               id={titleId}
               className='text-lg leading-snug font-semibold [overflow-wrap:anywhere]'
@@ -232,10 +266,13 @@ export function ItemDetail({
               onOpenRelatedUrl={onOpenRelatedUrl}
             />
           )}
-          {item.kind === 'pull' && !linkedItemPending && (
-            <PullDevelopment
+          {isPull && !linkedItemPending && pullDevelopment?.issues && (
+            <DevelopmentLinks
               key={item.id}
-              item={item}
+              issues={pullDevelopment.issues}
+              repository={item.repo}
+              state={item.state}
+              stale={pullDevelopmentStale || pullDevelopment.linksStale}
               onOpenRelatedUrl={onOpenRelatedUrl}
             />
           )}
@@ -533,6 +570,19 @@ function CommentComposer({ canComment, onPostComment }: CommentComposerProps) {
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState('')
   const postingRef = useRef(false)
+  const draftHotkeys = useHotkeys<HTMLTextAreaElement>('meta+enter, ctrl+enter', event => {
+    if (event.isComposing || !(event.currentTarget instanceof HTMLTextAreaElement)) {
+      return
+    }
+
+    event.preventDefault()
+    if (!event.repeat) {
+      event.currentTarget.form?.requestSubmit()
+    }
+  }, {
+    enableOnFormTags: ['textarea'],
+    useKey: true
+  })
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -565,6 +615,7 @@ function CommentComposer({ canComment, onPostComment }: CommentComposerProps) {
         htmlFor={draftId}
       >Add a comment</label>
       <textarea
+        ref={draftHotkeys}
         id={draftId}
         className='pack-feed-search min-h-20 w-full resize-y rounded-md border border-border p-2 text-[13px]'
         value={draft}
@@ -578,6 +629,7 @@ function CommentComposer({ canComment, onPostComment }: CommentComposerProps) {
       >{error}</p>}
       {!canComment && <p className='text-xs text-muted-foreground'>Connect to GitHub to post a comment.</p>}
       <Button
+        aria-keyshortcuts='Meta+Enter Control+Enter'
         className='pack-feed-control self-end rounded-md border border-border px-3 py-1.5 text-xs font-medium'
         disabled={!canComment || !draft.trim() || posting}
         type='submit'
