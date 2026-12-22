@@ -913,11 +913,7 @@ fn cached_issue_numbers(
     }
     numbers.sort_unstable();
     numbers.dedup();
-    Ok(store
-        .issues(repository, &numbers)?
-        .into_iter()
-        .map(|issue| issue.number)
-        .collect())
+    store.existing_issue_numbers(repository, &numbers)
 }
 
 #[tauri::command]

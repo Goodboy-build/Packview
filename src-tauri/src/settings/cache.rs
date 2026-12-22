@@ -310,16 +310,36 @@ fn read_items<T: Activity>(
     Ok(items)
 }
 
+const ISSUE_MEMBERSHIP_QUERY: &str =
+    "SELECT 1 FROM activity WHERE repository_id = ?1 AND kind = ?2 AND item_key = ?3";
+
 pub(super) fn issue_exists(
     connection: &Connection,
     repository: &Repository,
     key: u64,
 ) -> DbResult<bool> {
-    Ok(connection.query_row(
-        "SELECT EXISTS(SELECT 1 FROM activity WHERE repository_id = ?1 AND kind = ?2 AND item_key = ?3)",
-        params![repository.id.to_string(), Kind::Issue as i64, key.to_string()],
-        |row| row.get(0),
-    )?)
+    let mut statement = connection.prepare_cached(ISSUE_MEMBERSHIP_QUERY)?;
+    Ok(statement.exists(params![
+        repository.id.to_string(),
+        Kind::Issue as i64,
+        key.to_string()
+    ])?)
+}
+
+pub(super) fn existing_issue_numbers(
+    connection: &Connection,
+    repository: &Repository,
+    numbers: &[u64],
+) -> DbResult<Vec<u64>> {
+    let mut statement = connection.prepare_cached(ISSUE_MEMBERSHIP_QUERY)?;
+    let id = repository.id.to_string();
+    let mut existing = Vec::new();
+    for &number in numbers {
+        if statement.exists(params![id, Kind::Issue as i64, number.to_string()])? {
+            existing.push(number);
+        }
+    }
+    Ok(existing)
 }
 
 pub(super) fn conversation_counts(
