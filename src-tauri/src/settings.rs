@@ -165,6 +165,16 @@ impl SettingsStore {
         self.with_database(|connection| cache::issue_exists(connection, repository, number))
     }
 
+    pub fn existing_issue_numbers(
+        &self,
+        repository: &Repository,
+        numbers: &[u64],
+    ) -> Result<Vec<u64>, String> {
+        self.with_database(|connection| {
+            cache::existing_issue_numbers(connection, repository, numbers)
+        })
+    }
+
     pub fn save_pull_requests(
         &self,
         repository: &Repository,

@@ -1,10 +1,10 @@
 import { Menu } from '@base-ui/react/menu'
 import { Check, ChevronDown, Info, UserRound } from 'lucide-react'
 
+import type { FeedKind, PersonalFeedMode } from './feed-items'
+
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-
-import { type FeedItem, type FeedKind, type FeedState, type PersonalFeedMode, searchFeed } from './feed-items'
 
 const personalFilters = [
   {
@@ -19,11 +19,6 @@ const personalFilters = [
 
 export function supportsPersonalFilter(kind: FeedKind | 'all', mode: PersonalFeedMode) {
   return mode === 'all' || kind === 'all' || kind === 'issue' || kind === 'pull'
-}
-
-export function hasIncompletePersonalActivity(items: readonly FeedItem[], query: string, kind: FeedKind | 'all', state: FeedState) {
-  return (kind === 'all' || kind === 'issue') && searchFeed(items, query, kind, state)
-    .some(item => item.kind === 'issue' && item.assignees === undefined)
 }
 
 interface PersonalFeedFilterProps {

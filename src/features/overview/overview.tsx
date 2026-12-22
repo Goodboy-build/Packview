@@ -18,10 +18,13 @@ import { samePullCheckVersion, type VisiblePullCheck } from '@/features/reposito
 
 import { dashboardAlertStatus, type ScopedAlertStatus } from './dashboard-alert-status'
 import { formatFeedDate } from './feed-format'
-import { countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, filterPersonalFeed, kindNames, type PersonalFeedMode, searchFeed, splitPinnedIssues } from './feed-items'
+import {
+  countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, filterPersonalFeed,
+  hasIncompletePersonalActivity, kindNames, type PersonalFeedMode, searchFeed, splitPinnedIssues
+} from './feed-items'
 import { FeedStatus } from './feed-status'
 import { IssueLinkedPulls } from './issue-linked-pulls'
-import { hasIncompletePersonalActivity, PersonalFeedFilter, supportsPersonalFilter } from './personal-feed-filter'
+import { PersonalFeedFilter, supportsPersonalFilter } from './personal-feed-filter'
 import { PinnedIssueCards } from './pinned-issue-cards'
 import { PullRequestChecks } from './pull-request-checks'
 import { useVisibleFeedRows, useVisiblePullRows } from './use-visible-pull-rows'

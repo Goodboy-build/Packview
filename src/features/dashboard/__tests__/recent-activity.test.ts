@@ -1,6 +1,6 @@
-import { type ComponentProps,createElement } from 'react'
+import { type ComponentProps, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { FeedItem } from '@/features/overview/feed-items'
 
@@ -35,8 +35,18 @@ function markup(props: Omit<ComponentProps<typeof RecentActivity>, 'onSelect'>) 
 
 describe('RecentActivity', () => {
   it('scopes case-insensitively before taking six items in the supplied order', () => {
+    const readLaterRepository = vi.fn(() => 'Northstar/Desktop')
     const html = markup({
-      items: [item(0, 'Northstar/Tooling'), ...[5, 4, 3, 2, 1, 6, 7].map(number => item(number))],
+      items: [
+        item(0, 'Northstar/Tooling'),
+        ...[5, 4, 3, 2, 1, 6].map(number => item(number)),
+        {
+          ...item(7),
+          get repo() {
+            return readLaterRepository()
+          }
+        }
+      ],
       repository: 'northstar/desktop',
       onClearScope: () => {},
       selectedItemId: 'test-5'
@@ -49,6 +59,7 @@ describe('RecentActivity', () => {
     expect(html).toContain('Activity item 6')
     expect(html).not.toContain('Activity item 0')
     expect(html).not.toContain('Activity item 7')
+    expect(readLaterRepository).not.toHaveBeenCalled()
   })
 
   it('uses a distinct observer marker and summarizes cached CI results', () => {

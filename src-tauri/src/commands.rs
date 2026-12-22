@@ -10,12 +10,13 @@ use crate::{
         AlertsAvailability, CheckStatus, DiscussionMarker, Issue, IssueComment, IssueDetailSection,
         IssueLinkPatch, IssueRelationships, PageValidator, ParticipantDelta, ParticipantPatch,
         PreferenceChange, PullDiscussion, PullRequest, PullRequestCheckState,
-        PullRequestCheckUpdate, PullRequestDevelopment, PullReviewEntry, RateLimits, Repository,
-        RepositoryDelta, RepositoryPage, RepositorySnapshot, SyncStatus, Workspace,
+        PullRequestCheckUpdate, PullRequestDevelopment, PullReviewEntry, RateLimits, Release,
+        Repository, RepositoryDelta, RepositoryPage, RepositorySnapshot, SyncStatus, Workspace,
         WorkspacePreferences,
     },
     settings::{
-        DeltaCheckpoint, DiscussionUpdate, SettingsStore, SyncCheckpoints, SyncReplacements,
+        DeltaCheckpoint, DiscussionUpdate, RepositoryCache, SettingsStore, SyncCheckpoints,
+        SyncReplacements,
     },
 };
 use std::{
@@ -182,23 +183,63 @@ fn sync(
     let sync_lock = service.lock_for(full_name)?;
     let _sync_guard = sync_lock.lock().map_err(|error| error.to_string())?;
     let mut cache = store.cache_for_sync(full_name)?;
-    let snapshot = &mut cache.snapshot;
-    let checkpoints = &mut cache.sync;
-    let repository = snapshot.repository.clone();
-    let (activity, owner_type, pins_from_probe) = match service.verification(&repository) {
-        Some(ProbeOutcome::Mismatch) => return Err(repository_mismatch(&repository)),
+    let verification = verify_repository_for_sync(service, &cache.snapshot.repository)?;
+    let plan = plan_sync(store, &cache, verification.activity.as_ref())?;
+    let updates = fetch_sync_updates(&cache, &plan, verification.pinned_issues);
+    let replacements = apply_sync_updates(&mut cache, &plan, updates);
+    save_sync_updates(store, &mut cache, verification.owner_type, replacements)
+}
+
+struct SyncVerification {
+    activity: Option<(Activity, Activity)>,
+    owner_type: Option<String>,
+    pinned_issues: Option<Vec<u64>>,
+}
+
+fn verify_repository_for_sync(
+    service: &SyncService,
+    repository: &Repository,
+) -> Result<SyncVerification, String> {
+    match service.verification(repository) {
+        Some(ProbeOutcome::Mismatch) => Err(repository_mismatch(repository)),
         Some(ProbeOutcome::Verified {
             issues,
             pulls,
             owner_type,
             pinned_issues,
-        }) => (issues.zip(pulls), owner_type, pinned_issues),
+        }) => Ok(SyncVerification {
+            activity: issues.zip(pulls),
+            owner_type,
+            pinned_issues,
+        }),
         None => {
             let current = github::get_repository(&repository.full_name)?;
-            require_repository_identity(&repository, &current)?;
-            (None, current.owner_type, None)
+            require_repository_identity(repository, &current)?;
+            Ok(SyncVerification {
+                activity: None,
+                owner_type: current.owner_type,
+                pinned_issues: None,
+            })
         }
-    };
+    }
+}
+
+struct SyncPlan {
+    timestamp: String,
+    issues_since: Option<String>,
+    pulls_since: Option<String>,
+    comments_since: Option<String>,
+    shared_since: Option<String>,
+    skip_conversations: bool,
+}
+
+fn plan_sync(
+    store: &SettingsStore,
+    cache: &RepositoryCache,
+    activity: Option<&(Activity, Activity)>,
+) -> Result<SyncPlan, String> {
+    let snapshot = &cache.snapshot;
+    let checkpoints = &cache.sync;
     let started_at = OffsetDateTime::now_utc();
     let timestamp = started_at
         .format(&Rfc3339)
@@ -211,14 +252,14 @@ fn sync(
             let issues_at = OffsetDateTime::parse(issues_since, &Rfc3339).ok();
             let pulls_at = OffsetDateTime::parse(pulls_since, &Rfc3339).ok();
             if issues_at <= pulls_at {
-                Some(issues_since.as_str())
+                Some(issues_since.clone())
             } else {
-                Some(pulls_since.as_str())
+                Some(pulls_since.clone())
             }
         }
         _ => None,
     };
-    let skip_conversations = match (activity.as_ref(), shared_since) {
+    let skip_conversations = match (activity, shared_since.as_deref()) {
         (Some((issue_activity, pull_activity)), Some(since))
             if snapshot.issues_status.error.is_none()
                 && snapshot.issues_status.last_synced_at.is_some()
@@ -226,7 +267,7 @@ fn sync(
                 && snapshot.pull_requests_status.last_synced_at.is_some() =>
         {
             store
-                .conversation_counts(&repository)
+                .conversation_counts(&snapshot.repository)
                 .ok()
                 .is_some_and(|(issues, pulls)| {
                     no_recent_activity(issue_activity, issues, since)
@@ -235,9 +276,35 @@ fn sync(
         }
         _ => false,
     };
+    Ok(SyncPlan {
+        timestamp,
+        issues_since,
+        pulls_since,
+        comments_since,
+        shared_since,
+        skip_conversations,
+    })
+}
+
+struct SyncUpdates {
+    issues: Changes<Issue>,
+    pulls: Changes<PullRequest>,
+    comments: Changes<IssueComment>,
+    releases: Result<(Vec<Release>, Vec<PageValidator>), String>,
+    alerts: Result<AlertsResult, String>,
+    pinned_issues: Option<Vec<u64>>,
+}
+
+fn fetch_sync_updates(
+    cache: &RepositoryCache,
+    plan: &SyncPlan,
+    pins_from_probe: Option<Vec<u64>>,
+) -> SyncUpdates {
+    let repository = &cache.snapshot.repository;
+    let checkpoints = &cache.sync;
     let full_name = repository.full_name.as_str();
     let repo_id = repository.id;
-    let (issues, pulls, comments, releases, alerts, pins) = std::thread::scope(|scope| {
+    std::thread::scope(|scope| {
         let pins = scope.spawn(|| {
             pins_from_probe.or_else(|| github::issue_links::pinned_issues(full_name, repo_id).ok())
         });
@@ -245,7 +312,7 @@ fn sync(
             github::conditional::comments(
                 full_name,
                 repo_id,
-                comments_since.as_deref(),
+                plan.comments_since.as_deref(),
                 &checkpoints.comments.validators,
             )
         });
@@ -261,7 +328,7 @@ fn sync(
                 };
             github::conditional::alerts(full_name, repo_id, validators)
         });
-        let (issues, pulls) = if skip_conversations {
+        let (issues, pulls) = if plan.skip_conversations {
             (
                 Ok((Vec::new(), checkpoints.issues.validators.clone(), true)),
                 Ok((
@@ -270,8 +337,8 @@ fn sync(
                     true,
                 )),
             )
-        } else if let Some(since) = shared_since {
-            let validators: &[PageValidator] = if issues_since == pulls_since
+        } else if let Some(since) = plan.shared_since.as_deref() {
+            let validators: &[PageValidator] = if plan.issues_since == plan.pulls_since
                 && checkpoints.issues.validators == checkpoints.pull_requests.validators
             {
                 &checkpoints.issues.validators
@@ -295,7 +362,7 @@ fn sync(
                 Err(error) => (Err(error.clone()), Err(error)),
             }
         } else {
-            let issues = scope.spawn(|| match issues_since.as_deref() {
+            let issues = scope.spawn(|| match plan.issues_since.as_deref() {
                 Some(since) => github::conditional::conversations(
                     full_name,
                     repo_id,
@@ -307,7 +374,7 @@ fn sync(
                 .map(|(issues, _, validators, stable)| (issues, validators, stable)),
                 None => github::issues(full_name, None).map(|items| (items, Vec::new(), true)),
             });
-            let pulls = scope.spawn(|| match pulls_since.as_deref() {
+            let pulls = scope.spawn(|| match plan.pulls_since.as_deref() {
                 Some(since) => github::conditional::conversations(
                     full_name,
                     repo_id,
@@ -325,25 +392,46 @@ fn sync(
             });
             (finish(issues.join()), finish(pulls.join()))
         };
-        (
+        SyncUpdates {
             issues,
             pulls,
-            finish(comments.join()),
-            finish(releases.join()),
-            finish(alerts.join()),
-            pins.join().ok().flatten(),
-        )
-    });
-    if let Some(pins) = pins {
+            comments: finish(comments.join()),
+            releases: finish(releases.join()),
+            alerts: finish(alerts.join()),
+            pinned_issues: pins.join().ok().flatten(),
+        }
+    })
+}
+
+fn apply_sync_updates(
+    cache: &mut RepositoryCache,
+    plan: &SyncPlan,
+    updates: SyncUpdates,
+) -> SyncReplacements {
+    let snapshot = &mut cache.snapshot;
+    let checkpoints = &mut cache.sync;
+    let timestamp = &plan.timestamp;
+    let SyncUpdates {
+        issues,
+        pulls,
+        comments,
+        releases,
+        alerts,
+        pinned_issues,
+    } = updates;
+    if let Some(pins) = pinned_issues {
         snapshot.pinned_issue_numbers = Some(pins);
     }
 
     let shared_success =
-        !skip_conversations && shared_since.is_some() && issues.is_ok() && pulls.is_ok();
+        !plan.skip_conversations && plan.shared_since.is_some() && issues.is_ok() && pulls.is_ok();
     let shared_progress = shared_success
-        && matches!((&issues, &pulls), (Ok((issues, _, true)), Ok((pulls, _, true))) if !issues.is_empty() || !pulls.is_empty());
-    if shared_success && !shared_progress && issues_since != pulls_since {
-        let checkpoint = if shared_since == issues_since.as_deref() {
+        && matches!(
+            (&issues, &pulls),
+            (Ok((issues, _, true)), Ok((pulls, _, true))) if !issues.is_empty() || !pulls.is_empty()
+        );
+    if shared_success && !shared_progress && plan.issues_since != plan.pulls_since {
+        let checkpoint = if plan.shared_since == plan.issues_since {
             checkpoints.issues.last_started_at.clone()
         } else {
             checkpoints.pull_requests.last_started_at.clone()
@@ -356,8 +444,8 @@ fn sync(
         &mut snapshot.issues_status,
         &mut checkpoints.issues,
         issues,
-        &timestamp,
-        issues_since.is_none(),
+        timestamp,
+        plan.issues_since.is_none(),
         shared_progress,
     );
     update_history(
@@ -365,8 +453,8 @@ fn sync(
         &mut snapshot.pull_requests_status,
         &mut checkpoints.pull_requests,
         pulls,
-        &timestamp,
-        pulls_since.is_none(),
+        timestamp,
+        plan.pulls_since.is_none(),
         shared_progress,
     );
     update_history(
@@ -374,8 +462,8 @@ fn sync(
         &mut snapshot.comments_status,
         &mut checkpoints.comments,
         comments,
-        &timestamp,
-        comments_since.is_none(),
+        timestamp,
+        plan.comments_since.is_none(),
         false,
     );
 
@@ -385,24 +473,35 @@ fn sync(
             snapshot.releases = items;
             replacements.releases = membership_changed(&checkpoints.release_pages, &validators);
             checkpoints.release_pages = validators;
-            record_synced(&mut snapshot.releases_status, &timestamp);
+            record_synced(&mut snapshot.releases_status, timestamp);
         }
         Err(error) => snapshot.releases_status.error = Some(error),
     }
-    replacements.alerts = update_alerts(snapshot, checkpoints, alerts, &timestamp);
+    replacements.alerts = update_alerts(snapshot, checkpoints, alerts, timestamp);
+    replacements
+}
 
+fn save_sync_updates(
+    store: &SettingsStore,
+    cache: &mut RepositoryCache,
+    owner_type: Option<String>,
+    replacements: SyncReplacements,
+) -> Result<RepositoryDelta, String> {
+    let snapshot = &mut cache.snapshot;
+    let repository = &mut snapshot.repository;
+    let full_name = &repository.full_name;
     let lock = store.repository_lock(full_name)?;
     let _guard = lock.lock().map_err(|error| error.to_string())?;
-    if store.repository(full_name)?.id != repo_id {
-        return Err(repository_mismatch(&repository));
+    if store.repository(full_name)?.id != repository.id {
+        return Err(repository_mismatch(repository));
     }
     if let Some(owner_type) =
         owner_type.filter(|owner_type| repository.owner_type.as_ref() != Some(owner_type))
     {
-        if let Err(error) = store.save_owner_type(&repository, &owner_type) {
+        if let Err(error) = store.save_owner_type(repository, &owner_type) {
             eprintln!("{error}");
         }
-        snapshot.repository.owner_type = Some(owner_type);
+        repository.owner_type = Some(owner_type);
     }
     let sparse_issues: Vec<_> = snapshot
         .issues
@@ -412,7 +511,7 @@ fn sync(
         .collect();
     if !sparse_issues.is_empty() {
         let mut cached_assignees: HashMap<_, _> = store
-            .issues(&repository, &sparse_issues)?
+            .issues(repository, &sparse_issues)?
             .into_iter()
             .filter_map(|item| item.assignees.map(|assignees| (item.number, assignees)))
             .collect();
@@ -430,10 +529,10 @@ fn sync(
         .map(|item| item.number)
         .collect();
     if !numbers.is_empty() {
-        let previous = store.pull_requests(&repository, &numbers)?;
+        let previous = store.pull_requests(repository, &numbers)?;
         preserve_pull_request_metadata(&mut snapshot.pull_requests, previous);
     }
-    store.save_sync(&cache, replacements)
+    store.save_sync(cache, replacements)
 }
 
 fn no_recent_activity(activity: &Activity, count: u64, since: &str) -> bool {
@@ -913,11 +1012,7 @@ fn cached_issue_numbers(
     }
     numbers.sort_unstable();
     numbers.dedup();
-    Ok(store
-        .issues(repository, &numbers)?
-        .into_iter()
-        .map(|issue| issue.number)
-        .collect())
+    store.existing_issue_numbers(repository, &numbers)
 }
 
 #[tauri::command]

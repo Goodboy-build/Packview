@@ -15,6 +15,66 @@ fn opens_only_github_https_urls() {
     }
 }
 
+#[test]
+fn issue_batch_membership_uses_cached_issue_keys() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = SettingsStore::new(directory.path().into());
+    let entry = |number: u64| {
+        serde_json::json!({
+            "number": number,
+            "title": "Conversation",
+            "state": "open",
+            "url": "",
+            "labels": [],
+            "createdAt": "2026-03-08T10:00:00Z",
+            "updatedAt": "2026-03-08T10:00:00Z",
+            "draft": false
+        })
+    };
+    for (full_name, id, issues, pulls) in [
+        ("acme/demo", u64::MAX, &[2, u64::MAX][..], &[4][..]),
+        ("acme/other", 2, &[3][..], &[][..]),
+    ] {
+        store
+            .add_repository(Repository {
+                full_name: full_name.into(),
+                id,
+                ..Default::default()
+            })
+            .unwrap();
+        let mut cache = store.cache_for_sync(full_name).unwrap();
+        cache.snapshot.issues = issues
+            .iter()
+            .map(|&number| serde_json::from_value(entry(number)).unwrap())
+            .collect();
+        cache.snapshot.pull_requests = pulls
+            .iter()
+            .map(|&number| serde_json::from_value(entry(number)).unwrap())
+            .collect();
+        store
+            .save_sync(&cache, SyncReplacements::default())
+            .unwrap();
+    }
+
+    let repository = store.repository("acme/demo").unwrap();
+    let connection = rusqlite::Connection::open(directory.path().join("cache.sqlite3")).unwrap();
+    let updated = connection
+        .execute(
+            "UPDATE activity SET payload = 'invalid' WHERE repository_id = ?1 AND item_key = ?2",
+            [repository.id.to_string(), u64::MAX.to_string()],
+        )
+        .unwrap();
+    assert_eq!(updated, 1);
+
+    let numbers = vec![u64::MAX, 3, 4, 404, 2, u64::MAX];
+    assert_eq!(
+        cached_issue_numbers(&store, &repository, numbers).unwrap(),
+        [2, u64::MAX]
+    );
+    let oversized = vec![2; MAX_ISSUE_LINK_REQUESTS + 1];
+    assert!(cached_issue_numbers(&store, &repository, oversized).is_err());
+}
+
 #[cfg(unix)]
 #[test]
 fn workspace_lifecycle_with_fake_cli() {

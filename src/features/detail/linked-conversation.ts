@@ -1,7 +1,7 @@
 import type { FeedItem } from '@/features/overview/feed-items'
 import type { RepositorySnapshot } from '@/lib/bindings'
 
-import { collectFeedItems } from '@/features/overview/feed-items'
+import { issueFeedItem, pullFeedItem } from '@/features/overview/feed-items'
 
 export interface ConversationReference {
   repo: string
@@ -91,18 +91,13 @@ export function linkedConversationItem(
     return
   }
 
-  const issue = target.kind === 'issue' ? snapshot.issues.find(item => item.number === target.number) : undefined
-  const pull = target.kind === 'pull' ? snapshot.pullRequests.find(item => item.number === target.number) : undefined
-  if (issue || pull) {
-    const [item] = collectFeedItems([{
-      ...snapshot,
-      issues: issue ? [issue] : [],
-      pullRequests: pull ? [pull] : [],
-      comments: [],
-      releases: [],
-      alerts: []
-    }])
-
-    return item
+  const { kind, number } = target
+  const { repository, issues, pullRequests, pinnedIssueNumbers } = snapshot
+  if (kind === 'issue') {
+    const issue = issues.find(item => item.number === number)
+    return issue && issueFeedItem(repository, issue, pinnedIssueNumbers?.includes(number) ?? false)
   }
+
+  const pull = pullRequests.find(item => item.number === number)
+  return pull && pullFeedItem(repository, pull)
 }

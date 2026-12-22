@@ -116,6 +116,44 @@ describe('activity feed', () => {
     expect(items.at(-1)?.kind).toBe('release')
   })
 
+  it('reuses unchanged repository rows and sorts the refreshed feed across repositories', () => {
+    const fork = {
+      ...snapshot,
+      repository: {
+        ...snapshot.repository,
+        id: 2,
+        fullName: 'acme/fork'
+      },
+      issues: [{
+        ...common,
+        updatedAt: '2026-12-11T10:00:00Z'
+      }]
+    }
+
+    const before = collectFeedItems([snapshot, fork])
+    const after = collectFeedItems([{
+      ...snapshot,
+      issues: [{
+        ...common,
+        updatedAt: '2026-12-12T10:00:00Z'
+      }],
+      pinnedIssueNumbers: [12],
+      comments: []
+    }, fork])
+
+    expect(after[0]).toMatchObject({
+      id: 'acme/store:issue:12',
+      pinned: true,
+      commentText: undefined
+    })
+
+    expect(after[1]).toBe(before[0])
+    expect(before.find(item => item.id === after[0].id)).toMatchObject({
+      pinned: false,
+      commentText: 'Reproduced on Safari'
+    })
+  })
+
   it('sorts by absolute update time with stable ID ties and a fallback for invalid dates', () => {
     const issues = [
       {
