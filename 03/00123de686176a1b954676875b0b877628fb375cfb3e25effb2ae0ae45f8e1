@@ -1,0 +1,19 @@
+.github/workflows/pull-requests.yml
+  s_15f2336b182a28::t_aa9b1e42c879f3 48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0300123de686176a1b954676875b0b877628fb375cfb3e25effb2ae0ae45f8e1",
+  "prompts": {},
+  "sessions": {
+    "s_15f2336b182a28": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29f61-439e-79c0-8fdd-42eb5583050b",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
