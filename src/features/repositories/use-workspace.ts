@@ -15,7 +15,7 @@ import { mergeRepositoryDelta } from './repository-delta'
 import { nextRepositoryRefreshWave, type RefreshRequest } from './repository-refresh'
 import { activityRepositoriesForView } from './repository-scope'
 import { useParticipantBackfill } from './use-participant-backfill'
-import { createVisiblePullCheckQueue, mergePullRequestChecks, samePullCheckVersion, type VisiblePullCheck } from './visible-pull-checks'
+import { useVisiblePullChecks } from './use-visible-pull-checks'
 
 interface PreferencesState {
   saved: WorkspacePreferences
@@ -86,89 +86,9 @@ export function useWorkspace(activeView: string | null) {
       : []))
   }, [repositories])
 
-  const [checkQueue] = useState(createVisiblePullCheckQueue)
-  const [loadingPullChecks, setLoadingPullChecks] = useState<ReadonlyMap<string, VisiblePullCheck>>(() => new Map())
-  const checkTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const requestingChecks = useRef(new Set<string>())
-  const checksMounted = useRef(false)
-
-  useEffect(() => {
-    checksMounted.current = true
-    return () => {
-      checksMounted.current = false
-      if (checkTimer.current !== null) {
-        clearTimeout(checkTimer.current)
-        checkTimer.current = null
-      }
-    }
-  }, [])
-
-  const publishLoadingPullChecks = useCallback(() => {
-    const next = checkQueue.loadingTargets()
-    setLoadingPullChecks(current => current.size === next.size
-      && [...next].every(([id, target]) => samePullCheckVersion(target, current.get(id)))
-      ? current
-      : next)
-  }, [checkQueue])
-
-  const drainChecks = useCallback(function drain() {
-    checkTimer.current = null
-    if (!checksMounted.current || document.visibilityState === 'hidden') {
-      return
-    }
-
-    while (requestingChecks.current.size < 2) {
-      const targets = checkQueue.take(repo => requestingChecks.current.has(repo))
-      if (targets.length === 0) {
-        break
-      }
-
-      const { repo, repositoryId } = targets[0]
-      requestingChecks.current.add(repo)
-      void workspaceClient.refreshPullChecks(repo, targets.map(target => target.number)).then(updates => {
-        if (!checksMounted.current) {
-          return
-        }
-
-        const byNumber = new Map(targets.map(target => [target.number, target]))
-        for (const update of updates) {
-          const target = byNumber.get(update.number)
-          if (target) {
-            checkQueue.acknowledge(target, update)
-          }
-        }
-
-        setRepositories(current => current.map(snapshot => snapshot.repository.id === repositoryId && snapshot.repository.fullName === repo
-          ? mergePullRequestChecks(snapshot, updates)
-          : snapshot))
-      }).catch(() => {
-        // Retain cached checks if a viewport request fails. Re-entry can try again.
-      }).finally(() => {
-        checkQueue.finish(targets)
-        requestingChecks.current.delete(repo)
-        if (checksMounted.current) {
-          publishLoadingPullChecks()
-          if (checkTimer.current === null) {
-            checkTimer.current = setTimeout(drain, 100)
-          }
-        }
-      })
-    }
-  }, [checkQueue, publishLoadingPullChecks])
-
-  const scheduleChecks = useCallback(() => {
-    if (checkTimer.current !== null) {
-      clearTimeout(checkTimer.current)
-    }
-
-    checkTimer.current = setTimeout(drainChecks, 100)
-  }, [drainChecks])
-
-  const requestVisiblePullChecks = useCallback((targets: readonly VisiblePullCheck[]) => {
-    checkQueue.replace(targets)
-    publishLoadingPullChecks()
-    scheduleChecks()
-  }, [checkQueue, publishLoadingPullChecks, scheduleChecks])
+  const {
+    invalidateVisiblePullChecks, loadingPullChecks, requestVisiblePullChecks, schedulePullCheckDrain
+  } = useVisiblePullChecks(setRepositories)
 
   const run = useCallback(async (action: () => Promise<void>, reportError = true) => {
     if (operation.current) {
@@ -250,8 +170,8 @@ export function useWorkspace(activeView: string | null) {
 
     setSyncing(new Set(activeSyncs.current))
     setQueued(new Set(pendingSyncs.current.keys()))
-    scheduleChecks()
-  }, [scheduleChecks])
+    schedulePullCheckDrain()
+  }, [schedulePullCheckDrain])
 
   const syncRepositories = useCallback((names: string[]) => {
     const pending = names.filter(name => !activeSyncs.current.has(name) && !pendingSyncs.current.has(name))
@@ -267,11 +187,10 @@ export function useWorkspace(activeView: string | null) {
       })
     }
 
-    checkQueue.invalidate(pending)
-    publishLoadingPullChecks()
+    invalidateVisiblePullChecks(pending)
 
     drainSyncQueue()
-  }, [checkQueue, drainSyncQueue, publishLoadingPullChecks])
+  }, [drainSyncQueue, invalidateVisiblePullChecks])
 
   useEffect(() => {
     let cancelled = false
