@@ -140,6 +140,9 @@ pub(crate) struct PullRequestDevelopment {
     pub issues: Option<Vec<ClosingIssue>>,
     #[serde(default)]
     pub links_stale: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub reactions: Option<Vec<CommentReaction>>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -215,6 +218,9 @@ pub(crate) struct IssueRelationships {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub mentioned_in: Option<Vec<IssueMention>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub reactions: Option<Vec<CommentReaction>>,
     pub checked_at: Option<String>,
     pub unavailable: Vec<IssueDetailSection>,
 }

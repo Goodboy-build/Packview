@@ -744,6 +744,13 @@ fn workspace_lifecycle_with_fake_cli() {
     let branches = development.branches.as_ref().unwrap();
     assert_eq!(branches.head, "fix/service");
     assert_eq!(branches.base, "main");
+    assert_eq!(
+        development.reactions,
+        Some(vec![CommentReaction {
+            kind: CommentReactionKind::Rocket,
+            count: 2,
+        }])
+    );
     let links = development.issues.as_ref().unwrap();
     assert_eq!(links[0].number, 27);
     assert_eq!(links[0].repository, "acme/service");
@@ -827,7 +834,9 @@ fn verify_issue_metadata(
     directory: &std::path::Path,
     request_count: impl Fn(&str) -> usize,
 ) {
-    use crate::models::{IssueDetailSection, IssueMentionKind};
+    use crate::models::{
+        CommentReaction, CommentReactionKind, IssueDetailSection, IssueMentionKind,
+    };
     use std::fs;
 
     let full_name = "acme/demo";
@@ -852,6 +861,13 @@ fn verify_issue_metadata(
     let details = refresh_issue_relationships(store, full_name, 3).unwrap();
     assert!(details.checked_at.is_some());
     assert!(details.unavailable.is_empty());
+    assert_eq!(
+        details.reactions,
+        Some(vec![CommentReaction {
+            kind: CommentReactionKind::ThumbsUp,
+            count: 1,
+        }])
+    );
     assert_eq!(details.milestone.as_ref().unwrap().title, "Next");
     assert_eq!(
         details.projects.as_ref().unwrap()[0].status.as_deref(),
@@ -902,6 +918,7 @@ fn verify_issue_metadata(
     assert_eq!(request_count("issue-details-requests"), requests);
     fs::remove_file(directory.join("details-offline")).unwrap();
     assert_eq!(cached.mentioned_in, details.mentioned_in);
+    assert_eq!(cached.reactions, details.reactions);
 
     fs::write(directory.join("no-mentions-access"), "").unwrap();
     let partial = refresh_issue_relationships(&reopened, full_name, 3).unwrap();

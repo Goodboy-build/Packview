@@ -9,9 +9,9 @@ use serde_json::{json, Value};
 
 use super::{validate_repository, Cli};
 use crate::models::{
-    ClosingIssue, IssueDetailSection, IssueMention, IssueMentionKind, IssueMilestone, IssueProject,
-    IssueRelationships, LinkedPullRequest, PullRequestBranches, PullRequestDevelopment,
-    RelatedIssue, RelatedIssueKind,
+    ClosingIssue, CommentReaction, CommentReactionKind, IssueDetailSection, IssueMention,
+    IssueMentionKind, IssueMilestone, IssueProject, IssueRelationships, LinkedPullRequest,
+    PullRequestBranches, PullRequestDevelopment, RelatedIssue, RelatedIssueKind,
 };
 
 const BATCH_SIZE: usize = 25;
@@ -21,6 +21,7 @@ const UNAVAILABLE: &str = "GitHub did not return the requested issue information
 const LINKED: &str = "closedByPullRequestsReferences";
 const PROJECTS: &str = "projectItems";
 const PINS: &str = "pinnedIssues";
+const REACTIONS: &str = "reactionGroups";
 
 pub(crate) fn pinned_issues(full_name: &str, repository_id: u64) -> Result<Vec<u64>, String> {
     let mut repo = RepositoryQuery::new(full_name, repository_id)?;
@@ -78,8 +79,18 @@ pub(crate) fn pull_development(
         return Err("Invalid GitHub pull request number.".into());
     }
     let mut repo = RepositoryQuery::new(full_name, repository_id)?;
-    let fields = [Field::closing(number), Field::branches(number)];
+    let fields = [
+        Field::closing(number),
+        Field::branches(number),
+        Field::reactions(number, true),
+    ];
     let values = read_fields(&fields, |fields| repo.fetch(fields))?;
+    parse_pull_development(values)
+}
+
+fn parse_pull_development(
+    values: Vec<Option<Vec<Value>>>,
+) -> Result<PullRequestDevelopment, String> {
     let mut values = values.into_iter();
     let issues = map_nodes(values.next().flatten(), RelatedNode::into_closing_issue);
     let branches = values
@@ -88,13 +99,15 @@ pub(crate) fn pull_development(
         .and_then(|mut nodes| nodes.pop())
         .and_then(|node| serde_json::from_value::<PullRequestBranches>(node).ok())
         .filter(|branches| !branches.head.is_empty() && !branches.base.is_empty());
-    if issues.is_none() && branches.is_none() {
+    let reactions = reaction_groups(values.next().flatten());
+    if issues.is_none() && branches.is_none() && reactions.is_none() {
         return Err(unavailable());
     }
     Ok(PullRequestDevelopment {
         branches,
         links_stale: issues.is_none(),
         issues,
+        reactions,
     })
 }
 
@@ -115,6 +128,7 @@ pub(crate) fn details(
         Field::related(number, "blocking"),
         Field::related(number, "blockedBy"),
         Field::mentions(number),
+        Field::reactions(number, false),
         Field::projects(number),
     ];
     let values = read_fields(&fields, |fields| repo.fetch(fields)).or_else(|_| {
@@ -159,6 +173,7 @@ fn issue_details(
     })
     .collect();
     let mentioned_in = mention_nodes(values.next().flatten(), full_name, number);
+    let reactions = reaction_groups(values.next().flatten());
     let projects = map_nodes(values.next().flatten(), ProjectNode::into_project);
     let unavailable = [
         (milestone.is_none(), IssueDetailSection::Milestone),
@@ -178,6 +193,7 @@ fn issue_details(
         projects,
         linked_pull_requests,
         mentioned_in,
+        reactions,
         related_issues: related_issues.map(|lists| lists.into_iter().flatten().collect()),
         checked_at: None,
         unavailable,
@@ -255,6 +271,13 @@ impl Field {
             connection: Some(connection),
             arguments: "",
             selection,
+        }
+    }
+
+    fn reactions(number: u64, pull_request: bool) -> Self {
+        Self {
+            pull_request,
+            ..Self::scalar(number, REACTIONS, "content reactors { totalCount }")
         }
     }
 
@@ -547,6 +570,49 @@ fn map_nodes<T: DeserializeOwned, U>(
         .into_iter()
         .map(|node| serde_json::from_value(node).ok().and_then(&convert))
         .collect()
+}
+
+#[derive(Deserialize)]
+struct ReactionGroup {
+    content: String,
+    reactors: ReactorCount,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReactorCount {
+    total_count: u64,
+}
+
+impl ReactionGroup {
+    fn into_reaction(self) -> Option<CommentReaction> {
+        use CommentReactionKind::*;
+
+        let kind = match self.content.as_str() {
+            "THUMBS_UP" => ThumbsUp,
+            "THUMBS_DOWN" => ThumbsDown,
+            "LAUGH" => Laugh,
+            "HOORAY" => Hooray,
+            "CONFUSED" => Confused,
+            "HEART" => Heart,
+            "ROCKET" => Rocket,
+            "EYES" => Eyes,
+            _ => return None,
+        };
+        let count = self.reactors.total_count;
+        (count > 0).then_some(CommentReaction { kind, count })
+    }
+}
+
+fn reaction_groups(nodes: Option<Vec<Value>>) -> Option<Vec<CommentReaction>> {
+    // A null non-paged field has no node. A returned array, even when empty, has one.
+    let groups: Vec<ReactionGroup> = serde_json::from_value(nodes?.pop()?).ok()?;
+    Some(
+        groups
+            .into_iter()
+            .filter_map(ReactionGroup::into_reaction)
+            .collect(),
+    )
 }
 
 #[derive(Deserialize)]

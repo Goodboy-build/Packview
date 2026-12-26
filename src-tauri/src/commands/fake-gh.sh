@@ -93,7 +93,7 @@ case "$endpoint" in
                     branches='null'
                     errors=',"errors":[{"path":["repository","p1","head"]}]'
                 fi
-                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":5,"closingIssuesReferences":%s},"p1":%s}}%s}\n' "$id" "$closing" "$branches" "$errors"
+                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":5,"closingIssuesReferences":%s},"p1":%s,"p2":{"number":5,"reactionGroups":[{"content":"ROCKET","reactors":{"totalCount":2}}]}}}%s}\n' "$id" "$closing" "$branches" "$errors"
                 [ -z "$errors" ]
                 exit
                 ;;
@@ -107,7 +107,7 @@ case "$endpoint" in
                 if [ -f "$PATH/no-project-access" ]; then
                     projects='null'
                     milestone='{"title":"Later","url":"https://github.com/acme/demo/milestone/2","state":"OPEN","dueOn":null}'
-                    errors=',"errors":[{"path":["repository","p7","projectItems"],"type":"FORBIDDEN"}]'
+                    errors=',"errors":[{"path":["repository","p8","projectItems"],"type":"FORBIDDEN"}]'
                 elif [ -f "$PATH/no-mentions-access" ]; then
                     mentions='null'
                     errors=',"errors":[{"path":["repository","p6","timelineItems"],"type":"FORBIDDEN"}]'
@@ -115,7 +115,7 @@ case "$endpoint" in
                     mentions="$empty"
                 fi
                 parent='{"number":25,"title":"Parent","state":"OPEN","updatedAt":"2026-03-07T10:00:00Z","repository":{"nameWithOwner":"acme/other","isPrivate":true}}'
-                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":3,"closedByPullRequestsReferences":%s},"p1":{"number":3,"milestone":%s},"p2":{"number":3,"parent":%s},"p3":{"number":3,"subIssues":%s},"p4":{"number":3,"blocking":%s},"p5":{"number":3,"blockedBy":%s},"p6":{"number":3,"timelineItems":%s},"p7":{"number":3,"projectItems":%s}}}%s}\n' "$id" "$linked" "$milestone" "$parent" "$empty" "$empty" "$empty" "$mentions" "$projects" "$errors"
+                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":3,"closedByPullRequestsReferences":%s},"p1":{"number":3,"milestone":%s},"p2":{"number":3,"parent":%s},"p3":{"number":3,"subIssues":%s},"p4":{"number":3,"blocking":%s},"p5":{"number":3,"blockedBy":%s},"p6":{"number":3,"timelineItems":%s},"p7":{"number":3,"reactionGroups":[{"content":"THUMBS_UP","reactors":{"totalCount":1}}]},"p8":{"number":3,"projectItems":%s}}}%s}\n' "$id" "$linked" "$milestone" "$parent" "$empty" "$empty" "$empty" "$mentions" "$projects" "$errors"
                 if [ -n "$errors" ]; then
                     exit 1
                 fi

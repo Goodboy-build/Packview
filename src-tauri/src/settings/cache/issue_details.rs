@@ -121,6 +121,9 @@ pub(in crate::settings) fn save_issue_details(
         {
             cached.mentioned_in = Some(mentions);
         }
+        if let Some(reactions) = update.reactions {
+            cached.reactions = Some(reactions);
+        }
         let linked_unavailable = cached.unavailable.contains(&LinkedPullRequests);
         cached.unavailable = update
             .unavailable
@@ -171,10 +174,10 @@ pub(in crate::settings) fn save_issue_links(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::IssueProject;
+    use crate::models::{CommentReaction, CommentReactionKind, IssueProject};
 
     #[test]
-    fn legacy_issue_details_keep_optional_mention_fields_missing() {
+    fn legacy_issue_details_keep_optional_fields_missing() {
         let cached: IssueRelationships = serde_json::from_value(serde_json::json!({
             "relatedIssues": [{
                 "kind": "subIssue", "number": 2, "repository": "acme/demo",
@@ -185,10 +188,56 @@ mod tests {
         }))
         .unwrap();
         assert!(cached.mentioned_in.is_none());
+        assert!(cached.reactions.is_none());
         let serialized = serde_json::to_value(cached).unwrap();
         assert!(serialized.get("mentionedIn").is_none());
+        assert!(serialized.get("reactions").is_none());
         assert!(serialized["relatedIssues"][0].get("updatedAt").is_none());
         assert!(serialized["relatedIssues"][0].get("private").is_none());
+    }
+
+    #[test]
+    fn preserves_issue_reactions_until_a_current_summary_updates_or_clears_them() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut connection = super::super::open(directory.path()).unwrap();
+        let repository = Repository {
+            id: 1,
+            full_name: "acme/demo".into(),
+            ..Default::default()
+        };
+        super::super::reset(&mut connection, &repository).unwrap();
+        let mut save = |started_at, reactions| {
+            save_issue_details(
+                &mut connection,
+                &repository,
+                3,
+                started_at,
+                IssueRelationships {
+                    reactions,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .reactions
+        };
+        let thumbs_up = |count| {
+            Some(vec![CommentReaction {
+                kind: CommentReactionKind::ThumbsUp,
+                count,
+            }])
+        };
+        let current = "2026-03-08T10:00:00Z";
+        assert_eq!(save(current, thumbs_up(1)), thumbs_up(1));
+        assert_eq!(save("2026-03-08T09:00:00Z", Some(Vec::new())), thumbs_up(1));
+        assert_eq!(save(current, None), thumbs_up(1));
+        assert_eq!(save(current, thumbs_up(2)), thumbs_up(2));
+        assert_eq!(save(current, Some(Vec::new())), Some(Vec::new()));
+        assert_eq!(
+            issue_details(&connection, &repository, 3)
+                .unwrap()
+                .reactions,
+            Some(Vec::new())
+        );
     }
 
     #[test]

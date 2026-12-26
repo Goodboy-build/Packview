@@ -80,7 +80,9 @@ export function ItemDetail({
   const entries = useMemo(() => discussionTimeline(comments, reviews ?? []), [comments, reviews])
   const markers = useMemo(() => new Map(discussionMarkers?.map(marker => [marker.id, marker])), [discussionMarkers])
   const isPull = item.kind === 'pull'
-  const branches = isPull && !linkedItemPending ? pullDevelopment?.branches : undefined
+  const development = isPull && !linkedItemPending ? pullDevelopment : undefined
+  const branches = development?.branches
+  const reactions = item.kind === 'issue' ? issueDetails?.reactions : development?.reactions
   const entryLabel = isPull ? 'entry' : 'comment'
   const entriesLabel = isPull ? 'entries' : 'comments'
 
@@ -273,13 +275,13 @@ export function ItemDetail({
               onOpenRelatedUrl={onOpenRelatedUrl}
             />
           )}
-          {isPull && !linkedItemPending && pullDevelopment?.issues && (
+          {development?.issues && (
             <DevelopmentLinks
               key={item.id}
-              issues={pullDevelopment.issues}
+              issues={development.issues}
               repository={item.repo}
               state={item.state}
-              stale={pullDevelopmentStale || pullDevelopment.linksStale}
+              stale={pullDevelopmentStale || development.linksStale}
               onOpenRelatedUrl={onOpenRelatedUrl}
             />
           )}
@@ -294,6 +296,10 @@ export function ItemDetail({
               />
             </section>
           )}
+          <CommentReactions
+            reactions={reactions}
+            className='pack-detail-block mt-3'
+          />
         </div>
         {linkedItemPending && (
           <p className='border-b border-border p-4 text-xs text-muted-foreground'>Pull request details are unavailable in the local cache.</p>
@@ -559,7 +565,12 @@ function DiscussionContent({ entry, fullName, showReactions, disclosure = false 
           />
         </div>
       )}
-      {showReactions && <CommentReactions reactions={entry.reactions} />}
+      {showReactions && (
+        <CommentReactions
+          reactions={entry.reactions}
+          className='px-3 pb-2.5'
+        />
+      )}
     </>
   )
 }

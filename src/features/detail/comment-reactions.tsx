@@ -1,5 +1,7 @@
 import type { CommentReaction, CommentReactionKind } from '@/lib/bindings'
 
+import { cn } from '@/lib/utils'
+
 const reactionLabels: Record<CommentReactionKind, [emoji: string, label: string]> = {
   thumbsUp: ['👍', 'Thumbs up'],
   thumbsDown: ['👎', 'Thumbs down'],
@@ -13,9 +15,10 @@ const reactionLabels: Record<CommentReactionKind, [emoji: string, label: string]
 
 interface CommentReactionsProps {
   reactions?: readonly CommentReaction[]
+  className?: string
 }
 
-export function CommentReactions({ reactions }: CommentReactionsProps) {
+export function CommentReactions({ reactions, className }: CommentReactionsProps) {
   const positiveReactions = reactions?.filter(({ count }) => count > 0)
   if (!positiveReactions?.length) {
     return null
@@ -25,7 +28,7 @@ export function CommentReactions({ reactions }: CommentReactionsProps) {
     <ul
       role='list'
       aria-label='Reactions'
-      className='flex flex-wrap gap-1.5 px-3 pb-2.5'
+      className={cn('flex flex-wrap gap-1.5', className)}
     >
       {positiveReactions.map(({ kind, count }) => {
         const [emoji, label] = reactionLabels[kind]

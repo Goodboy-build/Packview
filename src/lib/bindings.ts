@@ -16,7 +16,7 @@ export type ClosingIssue = { repository: string, number: number, title: string, 
 
 export type PullRequestBranches = { head: string, base: string }
 
-export type PullRequestDevelopment = { branches: PullRequestBranches | null, issues: Array<ClosingIssue> | null, linksStale: boolean }
+export type PullRequestDevelopment = { branches: PullRequestBranches | null, issues: Array<ClosingIssue> | null, linksStale: boolean, reactions?: Array<CommentReaction> }
 
 export type RelatedIssueKind = 'parent' | 'subIssue' | 'blocking' | 'blockedBy'
 
@@ -28,7 +28,7 @@ export type IssueMention = { kind: IssueMentionKind, repository: string, number:
 
 export type IssueDetailSection = 'milestone' | 'projects' | 'linkedPullRequests' | 'relatedIssues' | 'mentionedIn'
 
-export type IssueRelationships = { milestone: IssueMilestone | null, projects: Array<IssueProject> | null, linkedPullRequests: Array<LinkedPullRequest> | null, relatedIssues: Array<RelatedIssue> | null, mentionedIn?: Array<IssueMention>, checkedAt: string | null, unavailable: Array<IssueDetailSection> }
+export type IssueRelationships = { milestone: IssueMilestone | null, projects: Array<IssueProject> | null, linkedPullRequests: Array<LinkedPullRequest> | null, relatedIssues: Array<RelatedIssue> | null, mentionedIn?: Array<IssueMention>, reactions?: Array<CommentReaction>, checkedAt: string | null, unavailable: Array<IssueDetailSection> }
 
 export type IssueLinkPatch = { number: number, linkedPullRequests: Array<LinkedPullRequest> | null, checkedAt: string | null, unavailable: boolean }
 

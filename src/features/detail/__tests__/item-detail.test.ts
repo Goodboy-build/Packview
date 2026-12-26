@@ -861,6 +861,62 @@ describe('ItemDetail pull request branches', () => {
   })
 })
 
+describe('ItemDetail description reactions', () => {
+  function renderWithReactions(kind: FeedItem['kind'], body: string | null, linkedItemPending = false) {
+    return renderToStaticMarkup(createElement(ItemDetail, {
+      item: {
+        ...issue,
+        kind,
+        body
+      },
+      linkedItemPending,
+      comments: [],
+      issueDetails: {
+        ...issueRelationships,
+        reactions: [{
+          kind: 'thumbsUp',
+          count: 1
+        }]
+      },
+      pullDevelopment: {
+        branches: null,
+        issues: null,
+        linksStale: false,
+        reactions: [{
+          kind: 'rocket',
+          count: 2
+        }]
+      },
+      canComment: false,
+      onPostComment: async () => {},
+      onOpenGitHub: async () => {},
+      onClose: () => {}
+    }))
+  }
+
+  it.each([
+    ['issue', '👍', 1],
+    ['pull', '🚀', 2]
+  ] as const)('shows %s reactions after the description and when the body is empty', (kind, emoji, count) => {
+    const withBody = renderWithReactions(kind, 'Opening description')
+    const withoutBody = renderWithReactions(kind, null)
+    expect(withBody).toMatch(/aria-label="Description".*?Opening description.*?<\/section><ul[^>]*aria-label="Reactions"/s)
+    expect(withoutBody).not.toContain('aria-label="Description"')
+
+    for (const markup of [withBody, withoutBody]) {
+      const reactions = markup.match(/<ul[^>]*aria-label="Reactions"[^>]*>.*?<\/ul>/s)?.[0] ?? ''
+      expect(reactions).toContain(`>${emoji}</span>`)
+      expect(reactions).toContain(`</span>${count}</li>`)
+      expect(reactions.match(/<li\b/g)).toHaveLength(1)
+    }
+  })
+
+  it('omits description reactions from releases and uncached linked pull requests', () => {
+    expect(renderWithReactions('release', 'Release notes')).not.toContain('aria-label="Reactions"')
+    expect(renderWithReactions('pull', null, true)).not.toContain('aria-label="Reactions"')
+  })
+})
+
 describe('ItemDetail accessibility with two visible panes', () => {
   it('keeps all section labels and composer IDs unique', () => {
     const props = {

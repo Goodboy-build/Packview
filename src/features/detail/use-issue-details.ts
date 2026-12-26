@@ -18,6 +18,7 @@ function unavailable(details: IssueRelationships | null): IssueRelationships {
     linkedPullRequests: details?.linkedPullRequests ?? null,
     relatedIssues: details?.relatedIssues ?? null,
     mentionedIn: details?.mentionedIn,
+    reactions: details?.reactions,
     checkedAt: details?.checkedAt ?? null,
     unavailable: ['milestone', 'projects', 'linkedPullRequests', 'relatedIssues', 'mentionedIn']
   }
