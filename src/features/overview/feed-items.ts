@@ -162,6 +162,16 @@ export function collectFeedItems(snapshots: readonly RepositorySnapshot[]): Feed
 
 export type PersonalFeedMode = 'all' | 'my-work'
 
+export function filterFeedByLabel(items: readonly FeedItem[], name: string | null) {
+  if (name === null) {
+    return items
+  }
+
+  const normalized = name.toLowerCase()
+  return items.filter(item => (item.kind === 'issue' || item.kind === 'pull')
+    && item.labels.some(label => label.name.toLowerCase() === normalized))
+}
+
 export function filterPersonalFeed(items: readonly FeedItem[], mode: PersonalFeedMode, login: string | null | undefined) {
   if (mode === 'all') {
     return items

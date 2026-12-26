@@ -28,18 +28,24 @@ import { WorkspaceSidebar } from '@/features/repositories/workspace-sidebar'
 import { cn } from '@/lib/utils'
 import { errorMessage, workspaceClient } from '@/lib/workspace-client'
 
+// Match the side-by-side layout in detail-split.css.
+const wideDetailPaneQuery = '(min-width: 1000px)'
+
 export function App() {
   const [active, setActive] = useState<string | null>(null)
   const [dashboardSelection, setDashboardSelection] = useState(0)
   const workspace = useWorkspace(active)
   const { repositories, sync: syncRepositories } = workspace
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const [labelFilter, setLabelFilter] = useState<{ name: string } | null>(null)
   const [linkedSelection, setLinkedSelection] = useState<{
     target: LinkedConversation
     placeholder?: FeedItem
   } | null>(null)
 
   const detailOrigin = useRef<HTMLElement>(null)
+  const labelFilterControl = useRef<HTMLButtonElement>(null)
+  const returnFocusToLabelFilter = useRef(false)
   const drawerTitleId = useId()
   const [detailClosing, setDetailClosing] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -149,6 +155,7 @@ export function App() {
     setLinkedSelection(null)
     setDetailClosing(false)
     if (name === null) {
+      setLabelFilter(null)
       setDashboardSelection(count => count + 1)
     }
   }
@@ -169,11 +176,32 @@ export function App() {
 
   function finishDetailClose() {
     setDetailClosing(false)
-    if (active === null) {
+    if (active === null || (returnFocusToLabelFilter.current && !window.matchMedia(wideDetailPaneQuery).matches)) {
       setSelectedItemId(null)
     }
 
     setLinkedSelection(null)
+  }
+
+  function changeLabelFilter(name: string | null) {
+    // Applying a label starts at the first page even when the name stays the same.
+    setLabelFilter(name === null ? null : { name })
+  }
+
+  function filterFromDetail(name: string) {
+    changeLabelFilter(name)
+    if (drawerItem || !window.matchMedia(wideDetailPaneQuery).matches) {
+      returnFocusToLabelFilter.current = Boolean(drawerItem)
+      closeDetail()
+    }
+  }
+
+  function returnDetailFocus() {
+    if (returnFocusToLabelFilter.current) {
+      return labelFilterControl.current
+    }
+
+    return detailOrigin.current?.isConnected ? detailOrigin.current : null
   }
 
   function openRepository(url: string) {
@@ -225,6 +253,7 @@ export function App() {
       detailOrigin.current = origin
     }
 
+    returnFocusToLabelFilter.current = false
     setDetailClosing(false)
     setLinkedSelection({
       target,
@@ -375,7 +404,7 @@ export function App() {
               onCloseComplete={finishDetailClose}
               detailTitleId={drawerTitleId}
               drawerItemId={drawerItem?.id}
-              returnFocus={() => detailOrigin.current?.isConnected ? detailOrigin.current : null}
+              returnFocus={returnDetailFocus}
               preferredWidth={workspace.preferences.detailWidth}
               onResize={width => {
                 setDismissedError(null)
@@ -391,6 +420,9 @@ export function App() {
                   dashboardSelection={dashboardSelection}
                   selectedItemId={selected?.id ?? null}
                   linkedDrawerOpen={Boolean(linkedItem)}
+                  labelFilter={labelFilter}
+                  labelFilterControl={labelFilterControl}
+                  onLabelFilterChange={changeLabelFilter}
                   currentLogin={workspace.githubIdentity.login}
                   currentLoginStatus={workspace.githubIdentity.status}
                   participantStatus={workspace.participantStatus(visible)}
@@ -399,6 +431,7 @@ export function App() {
                   alertsStatus={alertsStatus}
                   onSelect={(id, origin) => {
                     detailOrigin.current = origin
+                    returnFocusToLabelFilter.current = false
                     setDetailClosing(false)
                     setLinkedSelection(null)
                     setSelectedItemId(id)
@@ -420,6 +453,7 @@ export function App() {
                   publishIssueDetails={issueLinks.publishIssueDetails}
                   onOpenRelatedUrl={openRelatedUrl}
                   onOpenMarkdownConversation={openMarkdownConversation}
+                  onFilterLabel={filterFromDetail}
                   onClose={closeDetail}
                 />
               )}
@@ -434,6 +468,7 @@ export function App() {
                   publishIssueDetails={issueLinks.publishIssueDetails}
                   onOpenRelatedUrl={openRelatedUrl}
                   onOpenMarkdownConversation={openMarkdownConversation}
+                  onFilterLabel={filterFromDetail}
                   onClose={closeDetail}
                 />
               )}

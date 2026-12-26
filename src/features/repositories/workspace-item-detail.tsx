@@ -23,13 +23,14 @@ interface WorkspaceItemDetailProps {
   detailTitleId?: string
   pending?: boolean
   onClose: () => void
+  onFilterLabel: (name: string) => void
   onOpenRelatedUrl: (url: string, origin?: HTMLElement, link?: LinkedPullRequest) => Promise<void>
   onOpenMarkdownConversation: (url: string, reference?: ConversationReference, origin?: HTMLElement) => boolean
   publishIssueDetails: ReturnType<typeof useVisibleIssueLinks>['publishIssueDetails']
 }
 
 export function WorkspaceItemDetail({
-  item, workspace, modal, detailTitleId, pending = false, onClose, onOpenRelatedUrl, onOpenMarkdownConversation, publishIssueDetails
+  item, workspace, modal, detailTitleId, pending = false, onClose, onFilterLabel, onOpenRelatedUrl, onOpenMarkdownConversation, publishIssueDetails
 }: WorkspaceItemDetailProps) {
   const snapshot = workspace.repositories.find(({ repository }) => repository.fullName === item.repo)
   const isPull = item.kind === 'pull' && !pending
@@ -107,6 +108,7 @@ export function WorkspaceItemDetail({
           }
         }}
         onOpenGitHub={() => workspaceClient.open(item.url)}
+        onFilterLabel={onFilterLabel}
         onClose={onClose}
       />
     </MarkdownConversationContext.Provider>

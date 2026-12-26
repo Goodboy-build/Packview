@@ -156,6 +156,7 @@ function renderDetail(
     canComment: false,
     onPostComment: async () => {},
     onOpenGitHub: async () => {},
+    onFilterLabel: () => {},
     onClose: () => {}
   }))
 }
@@ -164,6 +165,33 @@ function issueByline(markup: string) {
   const opening = markup.indexOf('opened on')
   return markup.slice(opening, markup.indexOf('</div>', opening))
 }
+
+it('offers label filters in issue and pull request details and leaves release tags passive', () => {
+  const labels = [{
+    name: 'dependencies',
+    color: null
+  }]
+
+  for (const kind of ['issue', 'pull'] as const) {
+    const markup = renderDetail([], {
+      ...issue,
+      kind,
+      labels
+    })
+
+    expect(markup).toMatch(/<button[^>]*aria-label="Filter activity by label dependencies"[^>]*>dependencies<\/button>/)
+  }
+
+  const release = renderDetail([], {
+    ...issue,
+    kind: 'release',
+    number: null,
+    tag: 'dependencies'
+  })
+
+  expect(release).not.toContain('Filter activity by label')
+  expect(release).toContain('>dependencies</span>')
+})
 
 describe('ItemDetail issue relationships', () => {
   it('orders project, parent, blocker and milestone chips before labels without repeating them in metadata', () => {

@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { Button } from '@base-ui/react/button'
 import { Input } from '@base-ui/react/input'
@@ -19,7 +19,7 @@ import { samePullCheckVersion, type VisiblePullCheck } from '@/features/reposito
 import { dashboardAlertStatus, type ScopedAlertStatus } from './dashboard-alert-status'
 import { formatFeedDate } from './feed-format'
 import {
-  countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, filterPersonalFeed,
+  countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, filterFeedByLabel, filterPersonalFeed,
   hasIncompletePersonalActivity, kindNames, type PersonalFeedMode, searchFeed, splitPinnedIssues
 } from './feed-items'
 import { FeedStatus } from './feed-status'
@@ -41,6 +41,9 @@ interface OverviewProps {
   initialSync?: 'queued' | 'syncing' | null
   selectedItemId: string | null
   linkedDrawerOpen?: boolean
+  labelFilter: { name: string } | null
+  labelFilterControl?: RefObject<HTMLButtonElement | null>
+  onLabelFilterChange: (name: string | null) => void
   onSelect: (id: string, origin: HTMLButtonElement) => void
   onVisiblePullChecks?: (targets: VisiblePullCheck[]) => void
   issueLinks?: ReadonlyMap<string, readonly LinkedPullRequest[]>
@@ -94,9 +97,14 @@ const states = [
 
 const pageSize = 100
 
+function supportsLabelFilter(kind: FeedKind | 'all') {
+  return kind === 'all' || kind === 'issue' || kind === 'pull'
+}
+
 export function Overview({
   items, dashboardRepositories, dashboardSelection, currentLogin = null, currentLoginStatus, participantStatus, alertsStatus, allRepositoriesExcluded, initialSync,
-  selectedItemId, linkedDrawerOpen = false, onSelect, onVisiblePullChecks, loadingPullChecks, issueLinks, onOpenLinkedPullRequest, onVisibleIssueMetadata
+  selectedItemId, linkedDrawerOpen = false, labelFilter, labelFilterControl, onLabelFilterChange,
+  onSelect, onVisiblePullChecks, loadingPullChecks, issueLinks, onOpenLinkedPullRequest, onVisibleIssueMetadata
 }: OverviewProps) {
   const pendingInitialSync = items.length === 0 ? initialSync : null
   const isGlobalDashboard = dashboardRepositories !== undefined
@@ -108,6 +116,7 @@ export function Overview({
   const [kind, setKind] = useState<FeedKind | 'all'>('all')
   const [state, setState] = useState<FeedState>('all')
   const [page, setPage] = useState(0)
+  const [previousLabelFilter, setPreviousLabelFilter] = useState(labelFilter)
   const search = useRef<HTMLInputElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const categoriesRef = useRef<HTMLDivElement>(null)
@@ -125,11 +134,22 @@ export function Overview({
     }
   }
 
+  if (previousLabelFilter !== labelFilter) {
+    setPreviousLabelFilter(labelFilter)
+    setPage(0)
+    if (labelFilter && !supportsLabelFilter(kind)) {
+      setKind('all')
+      setState('all')
+    }
+  }
+
   const hasStateFilter = kind === 'issue' || kind === 'pull'
   const stateFilter = hasStateFilter ? state : 'all'
+  const labelName = labelFilter?.name ?? null
 
-  const personalItems = useMemo(() => filterPersonalFeed(items, personalMode, currentLogin),
-    [items, personalMode, currentLogin])
+  const labeledItems = useMemo(() => filterFeedByLabel(items, labelName), [items, labelName])
+  const personalItems = useMemo(() => filterPersonalFeed(labeledItems, personalMode, currentLogin),
+    [labeledItems, personalMode, currentLogin])
 
   const filtered = useMemo(
     () => searchFeed(personalItems, deferredQuery, kind, stateFilter),
@@ -137,8 +157,8 @@ export function Overview({
   )
 
   const incompletePersonalActivity = useMemo(
-    () => personalMode === 'my-work' && Boolean(currentLogin) && hasIncompletePersonalActivity(items, deferredQuery, kind, stateFilter),
-    [currentLogin, deferredQuery, items, kind, personalMode, stateFilter]
+    () => personalMode === 'my-work' && Boolean(currentLogin) && hasIncompletePersonalActivity(labeledItems, deferredQuery, kind, stateFilter),
+    [currentLogin, deferredQuery, labeledItems, kind, personalMode, stateFilter]
   )
 
   const { pinned, regular } = useMemo(() => splitPinnedIssues(filtered), [filtered])
@@ -149,7 +169,7 @@ export function Overview({
   const showPins = currentPage === 0 && pinned.length > 0
   const alertStatus = dashboardAlertStatus(alertsStatus)
   const alertsDisabled = kind === 'alert' && alertStatus === 'disabled'
-  const hasActivityFilters = Boolean(query.trim()) || personalMode !== 'all'
+  const hasActivityFilters = Boolean(query.trim()) || personalMode !== 'all' || labelFilter !== null
   let noActivityMessage = hasActivityFilters ? 'No matching activity' : 'No activity in this view'
   if (incompletePersonalActivity) {
     noActivityMessage = 'Personal activity is incomplete'
@@ -170,7 +190,7 @@ export function Overview({
   const hasDashboardData = Boolean(dashboardRepositories?.length) || items.length > 0 || alertsStatus?.some(status => status.lastSyncedAt
     || status.availability === 'disabled' || status.availability === 'inaccessible')
 
-  const showDashboard = kind === 'all' && currentPage === 0 && !query.trim()
+  const showDashboard = kind === 'all' && currentPage === 0 && !labelFilter && !query.trim()
     && !deferredQuery.trim() && (isGlobalDashboard || !selectedItemId) && !pendingInitialSync && hasDashboardData
 
   const pullCheckItems = showDashboard && isGlobalDashboard ? filtered : visible
@@ -214,20 +234,20 @@ export function Overview({
   }
 
   const counts = useMemo(() => {
-    const personalCounts = countFeedItems(personalItems, kind, stateFilter)
+    const filteredCounts = countFeedItems(personalItems, kind, stateFilter)
     if (personalItems === items) {
-      return personalCounts
+      return filteredCounts
     }
 
     const allCounts = countFeedItems(items, kind, state)
     for (const { id } of categories) {
-      if (!supportsPersonalFilter(id, personalMode)) {
-        personalCounts[id] = allCounts[id]
+      if (!supportsPersonalFilter(id, personalMode) || (labelName !== null && !supportsLabelFilter(id))) {
+        filteredCounts[id] = allCounts[id]
       }
     }
 
-    return personalCounts
-  }, [items, kind, personalItems, personalMode, state, stateFilter])
+    return filteredCounts
+  }, [items, kind, labelName, personalItems, personalMode, state, stateFilter])
 
   useHotkeys('meta+f, ctrl+f', () => {
     if (!modalDetailOpen) {
@@ -265,6 +285,17 @@ export function Overview({
     }
   }, [dashboardSelection, isGlobalDashboard])
 
+  const focusLabelFilter = useEffectEvent(() => {
+    if (labelFilter && !modalDetailOpen) {
+      labelFilterControl?.current?.focus({ preventScroll: true })
+    }
+  })
+
+  useLayoutEffect(() => {
+    scroll.current?.scrollTo(0, 0)
+    focusLabelFilter()
+  }, [labelFilter])
+
   function navigateFromDashboard(nextKind: FeedKind, nextState = defaultFeedState(nextKind)) {
     focusCategory.current = nextKind
     setPersonalMode('all')
@@ -274,6 +305,10 @@ export function Overview({
   function selectCategory(nextKind: FeedKind | 'all', nextState = defaultFeedState(nextKind)) {
     if (!supportsPersonalFilter(nextKind, personalMode)) {
       setPersonalMode('all')
+    }
+
+    if (labelFilter && !supportsLabelFilter(nextKind)) {
+      onLabelFilterChange(null)
     }
 
     setKind(nextKind)
@@ -355,6 +390,25 @@ export function Overview({
             />
           )}
         </div>
+        {labelFilter && (
+          <Button
+            ref={labelFilterControl}
+            className='pack-feed-control inline-flex h-7 w-fit max-w-full items-center gap-1.5 rounded-md border border-border px-2 text-xs font-medium'
+            data-filtered='true'
+            aria-label={`Clear label filter: ${labelFilter.name}`}
+            title={`Clear label filter: ${labelFilter.name}`}
+            onClick={() => {
+              onLabelFilterChange(null)
+              search.current?.focus()
+            }}
+          >
+            <span className='min-w-0 truncate'>Label: {labelFilter.name}</span>
+            <X
+              className='size-3.5 shrink-0'
+              aria-hidden='true'
+            />
+          </Button>
+        )}
         <div
           role='group'
           aria-label='Activity type'
@@ -424,6 +478,7 @@ export function Overview({
             issueLinks={issueLinks}
             selectedItemId={selectedItemId}
             onSelect={onSelect}
+            onFilterLabel={onLabelFilterChange}
             onOpenLinkedPullRequest={onOpenLinkedPullRequest}
           />
         )}
@@ -480,11 +535,11 @@ export function Overview({
                 return (
                   <li
                     key={item.id}
-                    className='relative'
+                    className='pack-feed-entry relative'
                   >
                     <Button
                       data-issue-row={item.kind === 'issue' ? '' : undefined}
-                      className='pack-feed-row flex min-h-[3.55rem] w-full items-center gap-3 border-b border-border px-3 py-2 text-left'
+                      className='pack-feed-row min-h-[3.55rem] w-full items-center border-b border-border px-3 py-2 text-left'
                       data-item-id={item.id}
                       data-pull-row={item.kind === 'pull' ? '' : undefined}
                       aria-current={selectedItemId === item.id ? 'true' : undefined}
@@ -503,58 +558,63 @@ export function Overview({
                         scroll.current?.querySelectorAll<HTMLButtonElement>('.pack-feed-row')[next]?.focus()
                       }}
                     >
-                      <FeedStatus item={item} />
-                      <span className='grid min-w-0 flex-1 gap-0.5'>
-                        <span className='flex min-w-0 items-center gap-1.5 text-[13px] font-medium'>
-                          <span className='truncate'>{item.title}</span>
-                        </span>
-                        <span className='flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground'>
-                          <span className='min-w-0 truncate'>{item.repo}</span>
-                          {item.number !== null && <span className='shrink-0 font-mono'>#{item.number}</span>}
-                          <span aria-hidden='true'>·</span>
-                          <span className={item.kind === 'pull' ? 'shrink-0' : 'truncate'}>{item.tag || kindNames[item.kind]}</span>
-                          {item.kind === 'pull' && (
-                            <PullRequestChecks
-                              checks={item.checks}
-                              loading={samePullCheckVersion(item, loadingPullChecks?.get(item.id))}
-                            />
-                          )}
+                      <span className='flex min-w-0 items-center gap-3'>
+                        <FeedStatus item={item} />
+                        <span className='grid min-w-0 flex-1 gap-0.5'>
+                          <span className='flex min-w-0 items-center gap-1.5 text-[13px] font-medium'>
+                            <span className='truncate'>{item.title}</span>
+                          </span>
+                          <span className='flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground'>
+                            <span className='min-w-0 truncate'>{item.repo}</span>
+                            {item.number !== null && <span className='shrink-0 font-mono'>#{item.number}</span>}
+                            <span aria-hidden='true'>·</span>
+                            <span className={item.kind === 'pull' ? 'shrink-0' : 'truncate'}>{item.tag || kindNames[item.kind]}</span>
+                            {item.kind === 'pull' && (
+                              <PullRequestChecks
+                                checks={item.checks}
+                                loading={samePullCheckVersion(item, loadingPullChecks?.get(item.id))}
+                              />
+                            )}
+                          </span>
                         </span>
                       </span>
-                      {item.labels.length > 0 && (
-                        <span className='pack-feed-labels min-w-0 max-w-[33%] shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap'>
-                          {item.labels.slice(0, 2).map(label => (
-                            <LabelBadge
-                              key={label.name}
-                              label={label}
-                              truncate
-                            />
-                          ))}
-                        </span>
-                      )}
-                      {item.kind === 'alert' && item.severity && (
-                        <span
-                          className='pack-feed-severity shrink-0 rounded px-1.5 py-0.5 text-[10px] capitalize'
-                          data-severity={item.severity}
+                      <span className='col-start-3 flex items-center gap-3 pl-3'>
+                        {item.kind === 'alert' && item.severity && (
+                          <span
+                            className='pack-feed-severity shrink-0 rounded px-1.5 py-0.5 text-[10px] capitalize'
+                            data-severity={item.severity}
+                            aria-hidden='true'
+                          >{item.severity}</span>
+                        )}
+                        <time
+                          className='pack-feed-date shrink-0 text-[11px] tabular-nums text-muted-foreground'
+                          dateTime={item.updatedAt}
+                          title={formatFeedDate(item.updatedAt, true)}
+                        >
+                          {formatFeedDate(item.updatedAt)}
+                        </time>
+                        {linkedPulls && <span
                           aria-hidden='true'
-                        >{item.severity}</span>
-                      )}
-                      <time
-                        className='pack-feed-date shrink-0 text-[11px] tabular-nums text-muted-foreground'
-                        dateTime={item.updatedAt}
-                        title={formatFeedDate(item.updatedAt, true)}
-                      >
-                        {formatFeedDate(item.updatedAt)}
-                      </time>
-                      {linkedPulls && <span
-                        aria-hidden='true'
-                        className='w-7 shrink-0'
-                      />}
-                      <ChevronRight
-                        className='size-3.5 shrink-0 text-muted-foreground'
-                        aria-hidden='true'
-                      />
+                          className='w-7 shrink-0'
+                        />}
+                        <ChevronRight
+                          className='size-3.5 shrink-0 text-muted-foreground'
+                          aria-hidden='true'
+                        />
+                      </span>
                     </Button>
+                    {(item.kind === 'issue' || item.kind === 'pull') && item.labels.length > 0 && (
+                      <div className='pack-feed-labels pointer-events-none relative min-w-0 items-center gap-1 overflow-hidden pl-3 whitespace-nowrap'>
+                        {item.labels.slice(0, 2).map(label => (
+                          <LabelBadge
+                            key={label.name}
+                            label={label}
+                            onFilter={onLabelFilterChange}
+                            truncate
+                          />
+                        ))}
+                      </div>
+                    )}
                     {linkedPulls && <div className='pack-feed-linked-pulls'>{linkedPulls}</div>}
                   </li>
                 )

@@ -46,13 +46,14 @@ interface ItemDetailProps {
   canComment: boolean
   onPostComment: (body: string) => Promise<void>
   onOpenGitHub: () => Promise<void>
+  onFilterLabel?: (name: string) => void
   onClose: () => void
 }
 
 export function ItemDetail({
   item, detailTitleId, modal = false, comments, reviews, discussionMarkers, pullDevelopment, pullDevelopmentStale,
   issueDetails, issueDetailsLoading, linkedItemPending, onOpenRelatedUrl,
-  commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onClose
+  commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onFilterLabel, onClose
 }: ItemDetailProps) {
   const generatedTitleId = useId()
   const titleId = detailTitleId ?? generatedTitleId
@@ -244,7 +245,12 @@ export function ItemDetail({
                 />
               )}
               {item.labels.map(label => (
-                <li key={label.name}><LabelBadge label={label} /></li>
+                <li key={label.name}>
+                  <LabelBadge
+                    label={label}
+                    onFilter={item.kind === 'issue' || isPull ? onFilterLabel : undefined}
+                  />
+                </li>
               ))}
               {item.tag && (
                 <li>
