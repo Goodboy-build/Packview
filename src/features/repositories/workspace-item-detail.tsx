@@ -8,6 +8,7 @@ import type { LinkedPullRequest } from '@/lib/bindings'
 
 import { ItemDetail } from '@/features/detail/item-detail'
 import { MarkdownConversationContext } from '@/features/detail/markdown'
+import { PullMergeButton } from '@/features/detail/pull-merge-button'
 import { useDiscussionMarkers } from '@/features/detail/use-discussion-markers'
 import { useIssueDetails } from '@/features/detail/use-issue-details'
 import { usePullDevelopment } from '@/features/detail/use-pull-development'
@@ -17,7 +18,7 @@ import { workspaceClient } from '@/lib/workspace-client'
 import { samePullCheckVersion } from './visible-pull-checks'
 
 type DetailWorkspace = Pick<ReturnType<typeof useWorkspace>,
-  'repositories' | 'refreshPullDiscussion' | 'comment' | 'loadingPullChecks'>
+  'repositories' | 'refreshPullDiscussion' | 'comment' | 'loadingPullChecks' | 'mergePullRequest' | 'cliVersion'>
 
 interface WorkspaceItemDetailProps {
   item: FeedItem
@@ -95,6 +96,15 @@ export function WorkspaceItemDetail({
         comments={loadingDiscussionMarkers ? [] : comments}
         reviews={loadingDiscussionMarkers ? undefined : pullDiscussion?.reviews}
         discussionMarkers={discussionMarkers}
+        mergeAction={isPull && item.number !== null && snapshot && workspace.cliVersion && (
+          <PullMergeButton
+            fullName={item.repo}
+            repositoryId={snapshot.repository.id}
+            number={item.number}
+            available={item.state === 'open'}
+            onMerge={workspace.mergePullRequest}
+          />
+        )}
         pullDevelopment={pullDevelopment?.development}
         pullDevelopmentStale={pullDevelopment?.stale}
         issueDetails={issueDetails.details}

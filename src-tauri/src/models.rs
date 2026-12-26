@@ -146,6 +146,47 @@ pub(crate) struct PullRequestDevelopment {
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum PullMergeMethod {
+    Merge,
+    Squash,
+    Rebase,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PullMergeOptions {
+    pub title: String,
+    pub base_branch: String,
+    pub head_sha: String,
+    pub login: String,
+    pub methods: Vec<PullMergeMethod>,
+    pub default_method: Option<PullMergeMethod>,
+    pub blocked_reason: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PullMergeRequest {
+    pub repository_id: u64,
+    pub base_branch: String,
+    pub head_sha: String,
+    pub login: String,
+    pub method: PullMergeMethod,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PullMergeResult {
+    pub merged_at: String,
+    pub updated_at: String,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum RelatedIssueKind {

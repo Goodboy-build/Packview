@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 
-import type { PreferenceChange, RepositorySnapshot, WorkspacePreferences } from '@/lib/bindings'
+import type { PreferenceChange, PullMergeRequest, RepositorySnapshot, WorkspacePreferences } from '@/lib/bindings'
 
 import { errorMessage, probeMissingCli, workspaceClient } from '@/lib/workspace-client'
 import { changePreference, defaultWorkspacePreferences } from '@/lib/workspace-preferences'
@@ -437,6 +437,36 @@ export function useWorkspace(activeView: string | null) {
     }
   }
 
+  async function mergePullRequest(fullName: string, number: number, request: PullMergeRequest) {
+    if (repoOperations.current.has(fullName)) {
+      throw new Error('Wait for the repository’s current operation to finish before merging.')
+    }
+
+    repoOperations.current.add(fullName)
+    try {
+      const merged = await workspaceClient.mergePullRequest(fullName, number, request)
+      setRepositories(current => current.map(snapshot => snapshot.repository.id === request.repositoryId
+        && snapshot.repository.fullName === fullName
+        ? {
+          ...snapshot,
+          pullRequests: snapshot.pullRequests.map(pull => pull.number === number
+            ? {
+              ...pull,
+              state: 'closed',
+              draft: false,
+              closedAt: merged.mergedAt,
+              mergedAt: merged.mergedAt,
+              updatedAt: Date.parse(pull.updatedAt) > Date.parse(merged.updatedAt) ? pull.updatedAt : merged.updatedAt
+            }
+            : pull)
+        }
+        : snapshot))
+    } finally {
+      repoOperations.current.delete(fullName)
+      drainSyncQueue()
+    }
+  }
+
   return {
     add,
     busy,
@@ -447,6 +477,7 @@ export function useWorkspace(activeView: string | null) {
     githubIdentity,
     loading,
     loadingPullChecks,
+    mergePullRequest,
     participantStatus,
     preferences,
     queued: [...queued.keys()],

@@ -43,6 +43,7 @@ interface ItemDetailProps {
   issueDetails?: IssueRelationships | null
   issueDetailsLoading?: boolean
   linkedItemPending?: boolean
+  mergeAction?: ReactNode
   onOpenRelatedUrl?: (url: string, origin?: HTMLElement) => Promise<void>
   commentsLoading?: boolean
   commentsError?: string | null
@@ -55,7 +56,7 @@ interface ItemDetailProps {
 
 export function ItemDetail({
   item, detailTitleId, modal = false, comments, reviews, discussionMarkers, pullDevelopment, pullDevelopmentStale,
-  issueDetails, issueDetailsLoading, linkedItemPending, onOpenRelatedUrl,
+  issueDetails, issueDetailsLoading, linkedItemPending, mergeAction, onOpenRelatedUrl,
   checksLoading, commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onFilterLabel, onClose
 }: ItemDetailProps) {
   const generatedTitleId = useId()
@@ -144,6 +145,7 @@ export function ItemDetail({
           {item.number !== null && item.kind === 'alert' && <span className='shrink-0 font-mono'>#{item.number}</span>}
         </span>
         <div className='flex shrink-0 gap-1'>
+          {mergeAction}
           {item.url && (
             <Tooltip>
               <TooltipTrigger

@@ -18,6 +18,14 @@ export type PullRequestBranches = { head: string, base: string }
 
 export type PullRequestDevelopment = { branches: PullRequestBranches | null, issues: Array<ClosingIssue> | null, linksStale: boolean, reactions?: Array<CommentReaction> }
 
+export type PullMergeMethod = 'merge' | 'squash' | 'rebase'
+
+export type PullMergeOptions = { title: string, baseBranch: string, headSha: string, login: string, methods: Array<PullMergeMethod>, defaultMethod: PullMergeMethod | null, blockedReason: string | null }
+
+export type PullMergeRequest = { repositoryId: number, baseBranch: string, headSha: string, login: string, method: PullMergeMethod }
+
+export type PullMergeResult = { mergedAt: string, updatedAt: string }
+
 export type RelatedIssueKind = 'parent' | 'subIssue' | 'blocking' | 'blockedBy'
 
 export type RelatedIssue = { kind: RelatedIssueKind, number: number, title: string, state: string, url: string, repository: string, updatedAt?: string, private?: boolean }

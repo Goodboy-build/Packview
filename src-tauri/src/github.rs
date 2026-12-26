@@ -7,6 +7,7 @@ pub(crate) mod issue_links;
 mod cli;
 pub(crate) mod conditional;
 pub(crate) mod participants;
+pub(crate) mod pull_merge;
 pub(crate) mod rate_limits;
 mod response;
 

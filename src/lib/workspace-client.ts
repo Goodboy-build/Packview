@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
-import type { DiscussionMarker, IssueComment, IssueLinkPatch, IssueRelationships, ParticipantDelta, PreferenceChange, PullDiscussion, PullRequestCheckUpdate, PullRequestDevelopment, PullReviewEntry, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
+import type { DiscussionMarker, IssueComment, IssueLinkPatch, IssueRelationships, ParticipantDelta, PreferenceChange, PullDiscussion, PullMergeOptions, PullMergeRequest, PullMergeResult, PullRequestCheckUpdate, PullRequestDevelopment, PullReviewEntry, RepositoryDelta, RepositoryPage, RepositorySnapshot, Workspace, WorkspacePreferences } from './bindings'
 
 import { defaultWorkspacePreferences } from './workspace-preferences'
 
@@ -58,6 +58,18 @@ export const workspaceClient = {
     invoke<PullRequestDevelopment>('refresh_pull_development', {
       fullName,
       number
+    }),
+  loadPullMergeOptions: (fullName: string, repositoryId: number, number: number) =>
+    invoke<PullMergeOptions>('load_pull_merge_options', {
+      fullName,
+      repositoryId,
+      number
+    }),
+  mergePullRequest: (fullName: string, number: number, request: PullMergeRequest) =>
+    invoke<PullMergeResult>('merge_pull_request', {
+      fullName,
+      number,
+      request
     }),
   loadIssueLinks: (fullName: string, numbers: number[]) =>
     invoke<IssueLinkPatch[]>('load_issue_relationships_batch', {
