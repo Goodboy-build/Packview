@@ -5,7 +5,7 @@ use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
 use super::{
     repository_endpoint,
-    response::{author_fields, ApiComment, ApiRepository, User},
+    response::{author_fields, ApiComment, ApiReactions, ApiRepository, User},
     Cli,
 };
 use crate::models::{IssueComment, PullReviewEntry, PullReviewKind, Repository};
@@ -89,6 +89,7 @@ struct ApiReviewComment {
     original_line: Option<u64>,
     in_reply_to_id: Option<u64>,
     pull_request_review_id: Option<u64>,
+    reactions: Option<ApiReactions>,
 }
 
 fn load_reviews(
@@ -130,6 +131,7 @@ fn load_reviews(
                 reply_to_id: None,
                 review_id: None,
                 url: review.html_url,
+                reactions: None,
             })
         })
         .collect()
@@ -175,6 +177,7 @@ fn load_review_comments(
                 review_id: comment
                     .pull_request_review_id
                     .map(|id| format!("review:{id}")),
+                reactions: comment.reactions.and_then(ApiReactions::into_reactions),
             })
         })
         .collect()

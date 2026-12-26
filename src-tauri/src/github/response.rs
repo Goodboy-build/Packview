@@ -1,5 +1,6 @@
 use crate::models::{
-    Alert, Issue, IssueComment, IssueMilestone, Label, PullRequest, Release, Repository,
+    Alert, CommentReaction, CommentReactionKind, Issue, IssueComment, IssueMilestone, Label,
+    PullRequest, Release, Repository,
 };
 use serde::Deserialize;
 
@@ -305,6 +306,45 @@ impl From<ApiAlert> for Alert {
 }
 
 #[derive(Deserialize)]
+pub(super) struct ApiReactions {
+    #[serde(rename = "+1")]
+    thumbs_up: Option<u64>,
+    #[serde(rename = "-1")]
+    thumbs_down: Option<u64>,
+    laugh: Option<u64>,
+    hooray: Option<u64>,
+    confused: Option<u64>,
+    heart: Option<u64>,
+    rocket: Option<u64>,
+    eyes: Option<u64>,
+}
+
+impl ApiReactions {
+    pub(super) fn into_reactions(self) -> Option<Vec<CommentReaction>> {
+        use CommentReactionKind::*;
+
+        let reactions: Vec<_> = [
+            (ThumbsUp, self.thumbs_up),
+            (ThumbsDown, self.thumbs_down),
+            (Laugh, self.laugh),
+            (Hooray, self.hooray),
+            (Confused, self.confused),
+            (Heart, self.heart),
+            (Rocket, self.rocket),
+            (Eyes, self.eyes),
+        ]
+        .into_iter()
+        .filter_map(|(kind, count)| {
+            count
+                .filter(|&count| count > 0)
+                .map(|count| CommentReaction { kind, count })
+        })
+        .collect();
+        (!reactions.is_empty()).then_some(reactions)
+    }
+}
+
+#[derive(Deserialize)]
 pub(super) struct ApiComment {
     id: u64,
     issue_url: String,
@@ -313,6 +353,7 @@ pub(super) struct ApiComment {
     user: Option<User>,
     created_at: String,
     updated_at: String,
+    reactions: Option<ApiReactions>,
 }
 
 impl ApiComment {
@@ -341,6 +382,54 @@ impl TryFrom<ApiComment> for IssueComment {
             author_avatar_url,
             created_at: comment.created_at,
             updated_at: comment.updated_at,
+            reactions: comment.reactions.and_then(ApiReactions::into_reactions),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn normalizes_the_eight_comment_reaction_counts() {
+        use CommentReactionKind::*;
+
+        let payload = json!({
+            "+1": 1, "-1": 2, "laugh": 3, "hooray": 4,
+            "confused": 5, "heart": 6, "rocket": 7, "eyes": 8,
+            "total_count": 40, "unknown": 4, "url": "https://api.github.com/reactions"
+        });
+        let reactions = serde_json::from_value::<ApiReactions>(payload)
+            .unwrap()
+            .into_reactions()
+            .unwrap();
+        assert_eq!(
+            reactions
+                .into_iter()
+                .map(|reaction| (reaction.kind, reaction.count))
+                .collect::<Vec<_>>(),
+            [
+                (ThumbsUp, 1),
+                (ThumbsDown, 2),
+                (Laugh, 3),
+                (Hooray, 4),
+                (Confused, 5),
+                (Heart, 6),
+                (Rocket, 7),
+                (Eyes, 8),
+            ]
+        );
+    }
+
+    #[test]
+    fn omits_empty_reaction_counts() {
+        let empty = serde_json::from_value::<ApiReactions>(json!({
+            "+1": 0, "eyes": null, "total_count": 1, "unknown": 1
+        }))
+        .unwrap();
+        assert!(empty.into_reactions().is_none());
     }
 }

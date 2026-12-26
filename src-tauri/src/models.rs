@@ -350,6 +350,28 @@ pub(crate) struct Alert {
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum CommentReactionKind {
+    ThumbsUp,
+    ThumbsDown,
+    Laugh,
+    Hooray,
+    Confused,
+    Heart,
+    Rocket,
+    Eyes,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CommentReaction {
+    pub kind: CommentReactionKind,
+    pub count: u64,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct IssueComment {
@@ -363,6 +385,9 @@ pub(crate) struct IssueComment {
     pub author_avatar_url: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub reactions: Option<Vec<CommentReaction>>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -401,6 +426,9 @@ pub(crate) struct PullReviewEntry {
     pub line: Option<u64>,
     pub reply_to_id: Option<String>,
     pub review_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub reactions: Option<Vec<CommentReaction>>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]

@@ -48,11 +48,15 @@ export type Release = { id: number, tagName: string, name: string | null, body: 
 
 export type Alert = { number: number, title: string, packageName: string, ecosystem: string | null, vulnerableVersionRange: string | null, firstPatchedVersion: string | null, description: string | null, ghsaId: string | null, cveId: string | null, manifestPath: string | null, severity: string, state: string, url: string, createdAt: string, updatedAt: string }
 
-export type IssueComment = { id: number, issueNumber: number, body: string, url: string, author: string | null, authorAvatarUrl?: string, createdAt: string, updatedAt: string }
+export type CommentReactionKind = 'thumbsUp' | 'thumbsDown' | 'laugh' | 'hooray' | 'confused' | 'heart' | 'rocket' | 'eyes'
+
+export type CommentReaction = { kind: CommentReactionKind, count: number }
+
+export type IssueComment = { id: number, issueNumber: number, body: string, url: string, author: string | null, authorAvatarUrl?: string, createdAt: string, updatedAt: string, reactions?: Array<CommentReaction> }
 
 export type PullReviewKind = 'review' | 'lineComment'
 
-export type PullReviewEntry = { id: string, kind: PullReviewKind, author: string | null, authorAvatarUrl: string | null, body: string, url: string, createdAt: string, updatedAt: string | null, state: string | null, path: string | null, line: number | null, replyToId: string | null, reviewId: string | null }
+export type PullReviewEntry = { id: string, kind: PullReviewKind, author: string | null, authorAvatarUrl: string | null, body: string, url: string, createdAt: string, updatedAt: string | null, state: string | null, path: string | null, line: number | null, replyToId: string | null, reviewId: string | null, reactions?: Array<CommentReaction> }
 
 export type DiscussionMarker = { id: string, isResolved?: boolean, isOutdated?: boolean, isCollapsed?: boolean, minimizedReason: string | null }
 

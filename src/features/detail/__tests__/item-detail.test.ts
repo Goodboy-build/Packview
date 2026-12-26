@@ -462,6 +462,65 @@ describe('ItemDetail issue relationships', () => {
 })
 
 describe('ItemDetail discussion', () => {
+  it('places read-only reaction badges below the matching pull request comments and replies', () => {
+    const conversation: IssueComment = {
+      ...firstComment,
+      reactions: [{
+        kind: 'thumbsUp',
+        count: 1
+      }, {
+        kind: 'eyes',
+        count: 0
+      }]
+    }
+
+    const reply: PullReviewEntry = {
+      id: 'review-comment:50',
+      kind: 'lineComment',
+      author: 'reviewer',
+      authorAvatarUrl: null,
+      body: 'Inline reply',
+      url: 'https://github.com/northstar/desktop/pull/42#discussion_r50',
+      createdAt: '2026-12-03T11:00:00Z',
+      updatedAt: null,
+      state: null,
+      path: 'src/focus.ts',
+      line: 42,
+      replyToId: 'review-comment:49',
+      reviewId: null,
+      reactions: [{
+        kind: 'heart',
+        count: 2
+      }]
+    }
+
+    const pull = {
+      ...issue,
+      kind: 'pull' as const
+    }
+
+    const markup = renderDetail([conversation, secondComment], pull, [reply])
+    const cards = markup.match(/<article\b[^>]*>.*?<\/article>/gs) ?? []
+    expect(cards).toHaveLength(3)
+    expect(cards[0]).toMatch(/First reply.*?aria-label="Reactions".*?>👍<\/span>.*?<\/span>1<\/li>/s)
+    expect(cards[0]).not.toContain('👀')
+    expect(cards[0]).not.toContain('❤️')
+    expect(cards[1]).toContain('Second reply')
+    expect(cards[1]).not.toContain('aria-label="Reactions"')
+    expect(cards[2]).toMatch(/Inline reply.*?aria-label="Reactions".*?>❤️<\/span>.*?<\/span>2<\/li>/s)
+    expect(cards[0]).not.toMatch(/aria-label="Reactions".*?<button/s)
+    expect(renderDetail([conversation])).not.toContain('aria-label="Reactions"')
+
+    const collapsed = renderDetail([], pull, [reply], false, undefined, false, [{
+      id: reply.id,
+      isResolved: true,
+      minimizedReason: null
+    }])
+
+    expect(collapsed).toContain('Resolved')
+    expect(collapsed).not.toContain('aria-label="Reactions"')
+  })
+
   it('renders formatted comments chronologically in a reply-only timeline', () => {
     const markup = renderDetail([secondComment, firstComment])
 

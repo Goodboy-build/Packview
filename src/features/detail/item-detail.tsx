@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { workspaceClient } from '@/lib/workspace-client'
 
 import { AuthorAvatar } from './author-avatar'
+import { CommentReactions } from './comment-reactions'
 import { CopyItemNumber } from './copy-item-number'
 import { CopyTextButton } from './copy-text-button'
 import { IssueContextChips } from './issue-context-chips'
@@ -338,6 +339,7 @@ export function ItemDetail({
                       entry={entry}
                       reason={discussionReason(entry, markers.get(entry.id))}
                       fullName={item.repo}
+                      showReactions={isPull}
                     />
                   ))}
                 </ol>}
@@ -407,13 +409,15 @@ function AuthorByline({ item, children }: AuthorBylineProps) {
 interface DiscussionCardProps {
   entry: ReturnType<typeof discussionTimeline>[number]
   fullName: string
+  showReactions: boolean
 }
 
 interface DiscussionEntryProps extends DiscussionCardProps {
   reason?: string
 }
 
-function DiscussionEntry({ entry, fullName, reason }: DiscussionEntryProps) {
+function DiscussionEntry({ reason, ...content }: DiscussionEntryProps) {
+  const { entry } = content
   const [expanded, setExpanded] = useState(false)
 
   return (
@@ -450,23 +454,20 @@ function DiscussionEntry({ entry, fullName, reason }: DiscussionEntryProps) {
             {expanded && (
               <div className='pack-detail-block border-t border-border'>
                 <DiscussionContent
-                  entry={entry}
-                  fullName={fullName}
+                  {...content}
                   disclosure
                 />
               </div>
             )}
           </details>
         )
-        : <DiscussionCard
-          entry={entry}
-          fullName={fullName}
-        />}
+        : <DiscussionCard {...content} />}
     </li>
   )
 }
 
-const DiscussionCard = memo(function DiscussionCard({ entry, fullName }: DiscussionCardProps) {
+const DiscussionCard = memo(function DiscussionCard(content: DiscussionCardProps) {
+  const { entry } = content
   return (
     <div className='relative flex items-start gap-2.5'>
       <AuthorAvatar
@@ -475,10 +476,7 @@ const DiscussionCard = memo(function DiscussionCard({ entry, fullName }: Discuss
         className='relative size-8'
       />
       <article className='min-w-0 flex-1 overflow-hidden rounded-lg border border-border'>
-        <DiscussionContent
-          entry={entry}
-          fullName={fullName}
-        />
+        <DiscussionContent {...content} />
       </article>
     </div>
   )
@@ -488,7 +486,7 @@ interface DiscussionContentProps extends DiscussionCardProps {
   disclosure?: boolean
 }
 
-function DiscussionContent({ entry, fullName, disclosure = false }: DiscussionContentProps) {
+function DiscussionContent({ entry, fullName, showReactions, disclosure = false }: DiscussionContentProps) {
   const { author, createdAt, updatedAt, body, kind, path, line, url } = entry
   const edited = updatedAt && Date.parse(updatedAt) > Date.parse(createdAt) ? updatedAt : null
   const [linkError, setLinkError] = useState(false)
@@ -561,6 +559,7 @@ function DiscussionContent({ entry, fullName, disclosure = false }: DiscussionCo
           />
         </div>
       )}
+      {showReactions && <CommentReactions reactions={entry.reactions} />}
     </>
   )
 }

@@ -1,4 +1,12 @@
 #!/bin/sh
+discussion_reaction_count() {
+    if [ -f "$PATH/discussion-reaction-count" ]; then
+        /bin/cat "$PATH/discussion-reaction-count"
+    else
+        printf '%s' "$1"
+    fi
+}
+
 if [ "$1" = "--version" ]; then
     echo 'gh version 2.0.0'
     exit
@@ -236,7 +244,7 @@ case "$endpoint" in
             body='Old conversation comment'
             updated='2026-02-28T10:00:00Z'
         fi
-        printf '[{"id":31,"issue_url":"https://api.github.com/repos/acme/demo/issues/5","html_url":"https://github.com/acme/demo/pull/5#issuecomment-31","body":"%s","created_at":"2026-02-28T09:00:00Z","updated_at":"%s"}]\n' "$body" "$updated"
+        printf '[{"id":31,"issue_url":"https://api.github.com/repos/acme/demo/issues/5","html_url":"https://github.com/acme/demo/pull/5#issuecomment-31","body":"%s","created_at":"2026-02-28T09:00:00Z","updated_at":"%s","reactions":{"+1":%s,"-1":0}}]\n' "$body" "$updated" "$(discussion_reaction_count 1)"
         ;;
     repos/acme/demo/pulls/5/reviews\?*)
         echo "$endpoint" >> "$PATH/discussion-reviews"
@@ -252,7 +260,7 @@ case "$endpoint" in
             echo 'gh: upstream error (HTTP 500)' >&2
             exit 1
         fi
-        echo '[{"id":31,"body":"Inline feedback","path":"src/main.rs","line":2,"pull_request_review_id":31,"created_at":"2026-03-01T08:00:00Z","updated_at":"2026-03-01T08:10:00Z","html_url":"https://github.com/acme/demo/pull/5#discussion_r31","pull_request_url":"https://api.github.com/repos/acme/demo/pulls/5"}]'
+        printf '[{"id":31,"body":"Inline feedback","path":"src/main.rs","line":2,"pull_request_review_id":31,"created_at":"2026-03-01T08:00:00Z","updated_at":"2026-03-01T08:10:00Z","html_url":"https://github.com/acme/demo/pull/5#discussion_r31","pull_request_url":"https://api.github.com/repos/acme/demo/pulls/5","reactions":{"heart":%s}}]\n' "$(discussion_reaction_count 2)"
         ;;
     repos/acme/demo/issues/3/comments)
         input=$(/bin/cat)

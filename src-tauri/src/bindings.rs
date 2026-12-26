@@ -31,6 +31,8 @@ fn typescript_contracts() {
         PullRequest::decl(&config),
         Release::decl(&config),
         Alert::decl(&config),
+        CommentReactionKind::decl(&config),
+        CommentReaction::decl(&config),
         IssueComment::decl(&config),
         PullReviewKind::decl(&config),
         PullReviewEntry::decl(&config),
