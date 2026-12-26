@@ -1,0 +1,42 @@
+src-tauri/src/bindings.rs
+  s_72fa5ac30c8650::t_54643ade3c98ad 34-35
+src/features/detail/item-detail.tsx
+  s_72fa5ac30c8650::t_875196b0ee15dc 20,342,412,419-420,457,464,469-470,479,489,562
+src-tauri/src/models.rs
+  s_72fa5ac30c8650::t_54643ade3c98ad 352-373,388-390,429-431
+src/features/detail/__tests__/item-detail.test.ts
+  s_72fa5ac30c8650::t_e4741cd08f4868 511
+  s_72fa5ac30c8650::t_121b87eef7888e 465-510,512-523
+src/features/detail/comment-reactions.tsx
+  s_72fa5ac30c8650::t_875196b0ee15dc 1-45
+docs/usage.md
+  s_72fa5ac30c8650::t_875196b0ee15dc 33-34
+src-tauri/src/github/discussion.rs
+  s_72fa5ac30c8650::t_54643ade3c98ad 8,92,134,180
+src-tauri/src/commands/fake-gh.sh
+  s_72fa5ac30c8650::t_74e72695ffa4a0 2-9,247,263
+src-tauri/src/commands/tests.rs
+  s_72fa5ac30c8650::t_74e72695ffa4a0 83-84,529-536,539-546,564-568,598-602,604-607,613-614,623-637
+  s_72fa5ac30c8650::t_70e217a59ffd5b 608-612,615-622,668-670
+src/lib/bindings.ts
+  s_72fa5ac30c8650::t_0720c62cae1d26 51-55,59
+src-tauri/src/github/response.rs
+  s_72fa5ac30c8650::t_54643ade3c98ad 2-3,308-346,356,385,435
+  s_72fa5ac30c8650::t_74e72695ffa4a0 389-434
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "55213c21442d65f025c1ef3c6d0490b3dd272e2f44ae0b2aa43ce4a0cf1f9a54",
+  "prompts": {},
+  "sessions": {
+    "s_72fa5ac30c8650": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b283-0e78-76e0-94c3-024dd2808165",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
