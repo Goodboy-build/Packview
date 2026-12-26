@@ -1,0 +1,55 @@
+src/features/detail/item-detail.tsx
+  s_72fa5ac30c8650::t_e7ba577e8fa96b 46,59,148
+src/features/repositories/workspace-item-detail.tsx
+  s_72fa5ac30c8650::t_e7ba577e8fa96b 11,21,99-107
+src-tauri/src/commands.rs
+  s_72fa5ac30c8650::t_c14d10bf0e462a 30-31
+src/lib/workspace-client.ts
+  s_72fa5ac30c8650::t_c14d10bf0e462a 3,62,68
+  s_72fa5ac30c8650::t_76554d5154244b 63-67,69-73
+docs/usage.md
+  s_72fa5ac30c8650::t_bfaac5822a49dd 39
+  s_72fa5ac30c8650::t_0cf7fd7f8741e0 40
+src/features/repositories/use-workspace.ts
+  s_72fa5ac30c8650::t_e7ba577e8fa96b 4,440-451,464-469,480
+  s_72fa5ac30c8650::t_76554d5154244b 452-463
+src/lib/bindings.ts
+  s_72fa5ac30c8650::t_f019165abc91c6 21-28
+src-tauri/src/github/pull_merge.rs
+  s_72fa5ac30c8650::t_a06865313f9869 7-9,23-24,111-114,119-122,136-151,154-162,168-174,199-207,217-219,236-242,267-273,280-282
+  s_72fa5ac30c8650::t_e19c1b2765c987 284-286
+  s_72fa5ac30c8650::t_d2a5475f434ce7 1-6,10-22,25-110,115-118,123-135,152-153,163-167,175-198,208-216,220-235,243-266,274-279,283
+src/features/detail/pull-merge-button.tsx
+  s_72fa5ac30c8650::t_e7ba577e8fa96b 1-47,53-55,60-91,93-94,99-131,140-143,148,153-157,162,167-170,183,189-197
+  s_72fa5ac30c8650::t_76554d5154244b 48-52,56-59,92,95-98,132-139,144-147,149-152,158-161,163-166,171-182,184-188
+src-tauri/src/main.rs
+  s_72fa5ac30c8650::t_c14d10bf0e462a 53-54
+src-tauri/src/github.rs
+  s_72fa5ac30c8650::t_1d4cd3542a0743 10
+src-tauri/src/github/pull_merge/tests.rs
+  s_72fa5ac30c8650::t_a06865313f9869 17-28,34-37
+  s_72fa5ac30c8650::t_e19c1b2765c987 1-16,29-33,38-92
+src-tauri/src/bindings.rs
+  s_72fa5ac30c8650::t_1d4cd3542a0743 19-22
+src-tauri/src/models.rs
+  s_72fa5ac30c8650::t_1d4cd3542a0743 148-188
+src-tauri/src/commands/pull_merge.rs
+  s_72fa5ac30c8650::t_c14d10bf0e462a 1-23,26-46,49-50,57-73,77-88
+  s_72fa5ac30c8650::t_a06865313f9869 24-25,47-48,51-56,74-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "48bf8e141eb47933e439d60aa5afa2d92896602c290e6180ac0054dc52297cdf",
+  "prompts": {},
+  "sessions": {
+    "s_72fa5ac30c8650": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b283-0e78-76e0-94c3-024dd2808165",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
