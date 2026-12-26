@@ -1,0 +1,53 @@
+src/features/repositories/workspace-item-detail.tsx
+  s_72fa5ac30c8650::t_e7ba577e8fa96b 19
+  s_72fa5ac30c8650::t_8e8f7c5478f3ec 17,20
+  s_72fa5ac30c8650::t_f289c01dcaac62 18
+  s_72fa5ac30c8650::t_71911a5930dd0b 94
+src/packview-app.tsx
+  s_72fa5ac30c8650::t_8e8f7c5478f3ec 24,116-117,119-121
+  s_72fa5ac30c8650::t_e19c1b2765c987 1,118
+src/features/detail/item-detail.tsx
+  s_72fa5ac30c8650::t_8e8f7c5478f3ec 16,38,59,219-225
+src/features/overview/pull-request-checks.tsx
+  s_72fa5ac30c8650::t_77b457e2dd69f2 38-42,44-45,49,54,57,64-71,93,100-101,104-107,130,133,152,163-169,175,180
+  s_72fa5ac30c8650::t_76554d5154244b 43,60-63
+src/features/detail/__tests__/item-detail.test.ts
+  s_72fa5ac30c8650::t_76554d5154244b 182-186,194-198
+  s_72fa5ac30c8650::t_e19c1b2765c987 169-181,187-193,199-201
+docs/usage.md
+  s_72fa5ac30c8650::t_bfaac5822a49dd 29
+src/features/overview/use-visible-pull-rows.ts
+  s_72fa5ac30c8650::t_8e8f7c5478f3ec 5,19-21
+  s_180d0b265a4496::t_067d66a560af71 4
+src/features/repositories/visible-pull-checks.ts
+  s_72fa5ac30c8650::t_8e8f7c5478f3ec 1,13-25
+  s_180d0b265a4496::t_3812adcbc65d37 26-27
+src/features/repositories/use-visible-pull-checks.ts
+  s_72fa5ac30c8650::t_8e8f7c5478f3ec 17-18,93-95,100-114,123
+src/features/repositories/use-workspace.ts
+  s_72fa5ac30c8650::t_c7cbe7718a3619 90,457
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ebe570fb718be917715661e49040f417a368062e0ab1be79b4fb57b5809ea3e0",
+  "prompts": {},
+  "sessions": {
+    "s_180d0b265a4496": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b279-d601-7010-ac18-0ec648d6d80e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    },
+    "s_72fa5ac30c8650": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b283-0e78-76e0-94c3-024dd2808165",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
