@@ -166,6 +166,39 @@ function issueByline(markup: string) {
   return markup.slice(opening, markup.indexOf('</div>', opening))
 }
 
+it.each([
+  [['SUCCESS', 'SUCCESS'], 'CI: Passed', 'success'],
+  [['SUCCESS', 'SUCCESS', 'IN_PROGRESS'], 'CI: 2/3', 'pending'],
+  [['SUCCESS', 'FAILURE'], 'CI: 1/2', 'failure']
+] as const)('shows pull request CI beside the status for %j', (states, label, tone) => {
+  const pull: FeedItem = {
+    ...issue,
+    kind: 'pull',
+    checks: {
+      headSha: 'head',
+      status: 'ready',
+      checkedAt: issue.updatedAt,
+      updatedAt: issue.updatedAt,
+      jobs: states.map(state => ({
+        name: state,
+        workflow: null,
+        state
+      }))
+    }
+  }
+
+  const markup = renderDetail([], pull)
+  expect(markup).toMatch(/data-tone="positive"[\s\S]*?>open<\/span><\/span><span[^>]*data-slot="pull-request-checks-badge"/)
+  expect(markup).toContain(`data-tone="${tone}"`)
+  expect(markup).toContain(`>${label}</span>`)
+  expect(renderDetail([], {
+    ...pull,
+    kind: 'issue'
+  })).not.toContain('pull-request-checks-badge')
+
+  expect(renderDetail([], pull, undefined, true)).not.toContain('pull-request-checks-badge')
+})
+
 it('offers label filters in issue and pull request details and leaves release tags passive', () => {
   const labels = [{
     name: 'dependencies',

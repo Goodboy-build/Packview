@@ -1,7 +1,8 @@
 import { type RefObject, useEffect, useEffectEvent, useMemo, useRef } from 'react'
 
 import type { FeedItem } from './feed-items'
-import type { VisiblePullCheck } from '@/features/repositories/visible-pull-checks'
+
+import { pullCheckTarget, type VisiblePullCheck } from '@/features/repositories/visible-pull-checks'
 
 const pullRowSelector = '[data-pull-row]'
 
@@ -15,15 +16,9 @@ export function useVisiblePullRows(
   const targets = useMemo(() => {
     const byId = new Map<string, VisiblePullCheck>()
     for (const item of items) {
-      if (item.kind === 'pull' && item.number !== null && item.repositoryId !== undefined) {
-        byId.set(item.id, {
-          id: item.id,
-          repo: item.repo,
-          repositoryId: item.repositoryId,
-          number: item.number,
-          headSha: item.headSha ?? null,
-          updatedAt: item.updatedAt
-        })
+      const target = pullCheckTarget(item)
+      if (target) {
+        byId.set(item.id, target)
       }
     }
 

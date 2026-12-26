@@ -14,7 +14,10 @@ import { usePullDevelopment } from '@/features/detail/use-pull-development'
 import { usePullDiscussion } from '@/features/detail/use-pull-discussion'
 import { workspaceClient } from '@/lib/workspace-client'
 
-type DetailWorkspace = Pick<ReturnType<typeof useWorkspace>, 'repositories' | 'refreshPullDiscussion' | 'comment'>
+import { samePullCheckVersion } from './visible-pull-checks'
+
+type DetailWorkspace = Pick<ReturnType<typeof useWorkspace>,
+  'repositories' | 'refreshPullDiscussion' | 'comment' | 'loadingPullChecks'>
 
 interface WorkspaceItemDetailProps {
   item: FeedItem
@@ -88,6 +91,7 @@ export function WorkspaceItemDetail({
         item={item}
         modal={modal}
         detailTitleId={detailTitleId}
+        checksLoading={isPull && samePullCheckVersion(item, workspace.loadingPullChecks.get(item.id))}
         comments={loadingDiscussionMarkers ? [] : comments}
         reviews={loadingDiscussionMarkers ? undefined : pullDiscussion?.reviews}
         discussionMarkers={discussionMarkers}

@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { ExternalLink, Layers2, LayoutDashboard, RefreshCw, X } from 'lucide-react'
 
@@ -21,6 +21,7 @@ import { activityRepositoriesForView, viewAfterRepositoryRemoval } from '@/featu
 import { describeSync, SyncStatus } from '@/features/repositories/sync-status'
 import { useVisibleIssueLinks } from '@/features/repositories/use-visible-issue-links'
 import { useWorkspace } from '@/features/repositories/use-workspace'
+import { pullCheckTarget } from '@/features/repositories/visible-pull-checks'
 import { WorkspaceEmpty } from '@/features/repositories/workspace-empty'
 import { WorkspaceItemDetail } from '@/features/repositories/workspace-item-detail'
 import { WorkspaceLoadingScreen } from '@/features/repositories/workspace-loading-screen'
@@ -112,6 +113,12 @@ export function App() {
   const linkedItem = cachedLinkedItem ?? (linkedSnapshot ? linkedSelection?.placeholder : undefined)
   const linkedItemPending = Boolean(linkedSelection?.placeholder && linkedItem && !cachedLinkedItem)
   const drawerItem = linkedItem ?? (active === null ? selected : undefined)
+  const checkedDetail = linkedItem ? cachedLinkedItem : selected
+  const publishDetailChecks = useEffectEvent(() => workspace.requestDetailPullChecks(pullCheckTarget(checkedDetail)))
+  useLayoutEffect(() => {
+    publishDetailChecks()
+  }, [checkedDetail?.id, checkedDetail?.repositoryId, checkedDetail?.headSha, checkedDetail?.updatedAt])
+
   if (selectedItemId !== null && !selected) {
     setSelectedItemId(null)
   }

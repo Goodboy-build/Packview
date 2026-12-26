@@ -87,7 +87,7 @@ export function useWorkspace(activeView: string | null) {
   }, [repositories])
 
   const {
-    invalidateVisiblePullChecks, loadingPullChecks, requestVisiblePullChecks, schedulePullCheckDrain
+    invalidateVisiblePullChecks, loadingPullChecks, requestDetailPullChecks, requestVisiblePullChecks, schedulePullCheckDrain
   } = useVisiblePullChecks(setRepositories)
 
   const run = useCallback(async (action: () => Promise<void>, reportError = true) => {
@@ -454,6 +454,7 @@ export function useWorkspace(activeView: string | null) {
     refreshPullDiscussion,
     remove,
     repositories,
+    requestDetailPullChecks,
     requestVisiblePullChecks,
     sync: syncRepositories,
     syncing: [...syncing.keys()],

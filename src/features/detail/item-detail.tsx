@@ -13,6 +13,7 @@ import { formatFeedDate } from '@/features/overview/feed-format'
 import { type FeedItem, kindNames } from '@/features/overview/feed-items'
 import { FeedStatus } from '@/features/overview/feed-status'
 import { IssueLinkedPulls } from '@/features/overview/issue-linked-pulls'
+import { PullRequestChecks } from '@/features/overview/pull-request-checks'
 import { cn } from '@/lib/utils'
 import { workspaceClient } from '@/lib/workspace-client'
 
@@ -34,6 +35,7 @@ interface ItemDetailProps {
   detailTitleId?: string
   modal?: boolean
   comments: readonly IssueComment[]
+  checksLoading?: boolean
   reviews?: readonly PullReviewEntry[]
   discussionMarkers?: readonly DiscussionMarker[]
   pullDevelopment?: PullRequestDevelopment | null
@@ -54,7 +56,7 @@ interface ItemDetailProps {
 export function ItemDetail({
   item, detailTitleId, modal = false, comments, reviews, discussionMarkers, pullDevelopment, pullDevelopmentStale,
   issueDetails, issueDetailsLoading, linkedItemPending, onOpenRelatedUrl,
-  commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onFilterLabel, onClose
+  checksLoading, commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onFilterLabel, onClose
 }: ItemDetailProps) {
   const generatedTitleId = useId()
   const titleId = detailTitleId ?? generatedTitleId
@@ -214,6 +216,13 @@ export function ItemDetail({
               item={item}
               showLabel
             />
+            {isPull && !linkedItemPending && (
+              <PullRequestChecks
+                checks={item.checks}
+                loading={checksLoading}
+                badge
+              />
+            )}
             {!linkedItemPending && (
               <AuthorByline item={item}>
                 {item.kind === 'issue' && (
