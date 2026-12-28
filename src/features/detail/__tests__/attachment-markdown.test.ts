@@ -11,7 +11,9 @@ it('renders attachment controls for bare, angle and Markdown image syntax', () =
   const html = render(`${attachment}\n<${attachment}>\n\n![Recording](${attachment})`)
 
   expect(html.match(/class="pack-attachment"/g)).toHaveLength(3)
-  expect(html.match(/>Open attachment</g)).toHaveLength(3)
+  expect(html.match(/aria-label="Open attachment"/g)).toHaveLength(3)
+  expect(html.match(/<svg\b[^>]*aria-hidden="true"/g)).toHaveLength(3)
+  expect(html).not.toContain('>Open attachment<')
   expect(html).not.toMatch(/<img|<video|src=/)
 })
 

@@ -1,5 +1,6 @@
 import { createContext, memo, type ReactNode, useContext, useState } from 'react'
 import MarkdownRenderer, { type Components, type UrlTransform } from 'react-markdown'
+import { ExternalLink } from 'lucide-react'
 import remarkGfm from 'remark-gfm'
 
 import './markdown.css'
@@ -41,6 +42,7 @@ const webUrl: UrlTransform = (value, key) => {
 
 interface MarkdownLinkProps {
   href?: string
+  label?: string
   reference?: ConversationReference
   children?: ReactNode
 }
@@ -51,7 +53,7 @@ export const MarkdownConversationContext = createContext<
   ((href: string, reference?: ConversationReference, origin?: HTMLElement) => boolean) | undefined
 >(undefined)
 
-function MarkdownLink({ href, reference, children }: MarkdownLinkProps) {
+function MarkdownLink({ href, label, reference, children }: MarkdownLinkProps) {
   const openConversation = useContext(MarkdownConversationContext)
   const [error, setError] = useState('')
   if (!href) {
@@ -63,6 +65,7 @@ function MarkdownLink({ href, reference, children }: MarkdownLinkProps) {
       <button
         type='button'
         className='pack-markdown-link'
+        aria-label={label}
         title={href}
         onClick={event => {
           setError('')
@@ -76,6 +79,24 @@ function MarkdownLink({ href, reference, children }: MarkdownLinkProps) {
         role='alert'
       > {error}</span>}
     </>
+  )
+}
+
+interface AttachmentLinkProps {
+  href?: string
+}
+
+function AttachmentLink({ href }: AttachmentLinkProps) {
+  return (
+    <MarkdownLink
+      href={href}
+      label='Open attachment'
+    >
+      <ExternalLink
+        className='size-3.5'
+        aria-hidden='true'
+      />
+    </MarkdownLink>
   )
 }
 
@@ -97,7 +118,7 @@ function MarkdownImage({ alt, src, fullName }: MarkdownImageProps) {
       id={id}
       fullName={fullName}
       alt={alt || undefined}
-      original={<MarkdownLink href={src}>Open attachment</MarkdownLink>}
+      original={<AttachmentLink href={src} />}
     />
   )
 }
@@ -123,7 +144,7 @@ function markdownComponents(text: string, fullName: string | undefined): Compone
           <AttachmentPreview
             id={id}
             fullName={fullName}
-            original={<MarkdownLink href={href}>Open attachment</MarkdownLink>}
+            original={<AttachmentLink href={href} />}
           />
         )
         : <MarkdownLink
