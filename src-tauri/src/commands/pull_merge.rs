@@ -35,17 +35,26 @@ pub(crate) async fn merge_pull_request(
 ) -> Result<PullMergeResult, String> {
     let store = store.inner().clone();
     let service = service.inner().clone();
-    background(move || {
-        let sync_lock = service.lock_for(&full_name)?;
-        let _sync_guard = sync_lock.lock().map_err(|error| error.to_string())?;
-        let repository = tracked_pull(&store, &full_name, request.repository_id, number)?;
-        let merged = github::pull_merge::merge(&repository, number, &request)?;
-        if let Err(error) = save_merged_pull(&store, &repository, number, &merged) {
-            eprintln!("GitHub merged the pull request, but Packview could not cache it: {error}");
-        }
-        Ok(merged)
-    })
-    .await
+    background(move || merge_tracked_pull(&store, &service, &full_name, number, &request)).await
+}
+
+fn merge_tracked_pull(
+    store: &SettingsStore,
+    service: &SyncService,
+    full_name: &str,
+    number: u64,
+    request: &PullMergeRequest,
+) -> Result<PullMergeResult, String> {
+    let repository = tracked_pull(store, full_name, request.repository_id, number)?;
+    let sync_lock = service.lock_for(&repository.full_name)?;
+    let _sync_guard = sync_lock.lock().map_err(|error| error.to_string())?;
+    // The repository or cached pull may have changed while waiting for sync.
+    let repository = tracked_pull(store, full_name, request.repository_id, number)?;
+    let merged = github::pull_merge::merge(&repository, number, request)?;
+    if let Err(error) = save_merged_pull(store, &repository, number, &merged) {
+        eprintln!("GitHub merged the pull request, but Packview could not cache it: {error}");
+    }
+    Ok(merged)
 }
 
 fn tracked_pull(
@@ -85,4 +94,28 @@ fn save_merged_pull(
         pull.updated_at.clone_from(&merged.updated_at);
     }
     store.save_pull_requests(repository, &[pull])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::PullMergeMethod;
+
+    #[test]
+    fn untracked_merge_targets_do_not_allocate_sync_locks() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = SettingsStore::new(directory.path().into());
+        let service = SyncService::default();
+        let request = PullMergeRequest {
+            repository_id: 1,
+            base_branch: "main".into(),
+            head_sha: "head".into(),
+            login: "octocat".into(),
+            method: PullMergeMethod::Merge,
+        };
+        for name in ["untracked/demo", "invalid"] {
+            assert!(merge_tracked_pull(&store, &service, name, 5, &request).is_err());
+        }
+        assert!(service.locks.lock().unwrap().is_empty());
+    }
 }

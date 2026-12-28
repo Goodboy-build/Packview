@@ -90,3 +90,29 @@ fn requires_an_affirmative_result_for_the_confirmed_pull_request() {
     response["data"]["mergePullRequest"]["pullRequest"]["merged"] = json!(false);
     assert!(confirmed_merge(&response, "pr-5").is_err());
 }
+
+#[test]
+fn distinguishes_unverified_merges_from_rejections_and_recovered_success() {
+    let current = || CurrentMerge {
+        pull_id: "pr-5".into(),
+        options: options(remote()),
+        merged: None,
+    };
+    let verify = |latest| verify_merge(latest, "pr-5", "head", "merge denied".into());
+    assert_eq!(verify(Ok(current())).unwrap_err(), "merge denied");
+
+    let mut merged = current();
+    merged.merged = Some(PullMergeResult {
+        merged_at: "2026-03-08T10:00:00Z".into(),
+        updated_at: "2026-03-08T10:00:00Z".into(),
+    });
+    assert!(verify(Ok(merged)).is_ok());
+
+    let mut changed = current();
+    changed.options.head_sha = "other".into();
+    for latest in [Err("network timeout".into()), Ok(changed)] {
+        let error = verify(latest).unwrap_err();
+        assert!(error.contains("could not confirm"));
+        assert!(error.contains("Check the pull request on GitHub"));
+    }
+}
