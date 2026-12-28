@@ -13,10 +13,12 @@ import { formatFeedDate } from '@/features/overview/feed-format'
 import { type FeedItem, kindNames } from '@/features/overview/feed-items'
 import { FeedStatus } from '@/features/overview/feed-status'
 import { IssueLinkedPulls } from '@/features/overview/issue-linked-pulls'
+import { PullRequestChecks } from '@/features/overview/pull-request-checks'
 import { cn } from '@/lib/utils'
 import { workspaceClient } from '@/lib/workspace-client'
 
 import { AuthorAvatar } from './author-avatar'
+import { CommentReactions } from './comment-reactions'
 import { CopyItemNumber } from './copy-item-number'
 import { CopyTextButton } from './copy-text-button'
 import { IssueContextChips } from './issue-context-chips'
@@ -33,6 +35,7 @@ interface ItemDetailProps {
   detailTitleId?: string
   modal?: boolean
   comments: readonly IssueComment[]
+  checksLoading?: boolean
   reviews?: readonly PullReviewEntry[]
   discussionMarkers?: readonly DiscussionMarker[]
   pullDevelopment?: PullRequestDevelopment | null
@@ -40,19 +43,21 @@ interface ItemDetailProps {
   issueDetails?: IssueRelationships | null
   issueDetailsLoading?: boolean
   linkedItemPending?: boolean
+  mergeAction?: ReactNode
   onOpenRelatedUrl?: (url: string, origin?: HTMLElement) => Promise<void>
   commentsLoading?: boolean
   commentsError?: string | null
   canComment: boolean
   onPostComment: (body: string) => Promise<void>
   onOpenGitHub: () => Promise<void>
+  onFilterLabel?: (name: string) => void
   onClose: () => void
 }
 
 export function ItemDetail({
   item, detailTitleId, modal = false, comments, reviews, discussionMarkers, pullDevelopment, pullDevelopmentStale,
-  issueDetails, issueDetailsLoading, linkedItemPending, onOpenRelatedUrl,
-  commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onClose
+  issueDetails, issueDetailsLoading, linkedItemPending, mergeAction, onOpenRelatedUrl,
+  checksLoading, commentsLoading, commentsError, canComment, onPostComment, onOpenGitHub, onFilterLabel, onClose
 }: ItemDetailProps) {
   const generatedTitleId = useId()
   const titleId = detailTitleId ?? generatedTitleId
@@ -78,7 +83,9 @@ export function ItemDetail({
   const entries = useMemo(() => discussionTimeline(comments, reviews ?? []), [comments, reviews])
   const markers = useMemo(() => new Map(discussionMarkers?.map(marker => [marker.id, marker])), [discussionMarkers])
   const isPull = item.kind === 'pull'
-  const branches = isPull && !linkedItemPending ? pullDevelopment?.branches : undefined
+  const development = isPull && !linkedItemPending ? pullDevelopment : undefined
+  const branches = development?.branches
+  const reactions = item.kind === 'issue' ? issueDetails?.reactions : development?.reactions
   const entryLabel = isPull ? 'entry' : 'comment'
   const entriesLabel = isPull ? 'entries' : 'comments'
 
@@ -138,6 +145,7 @@ export function ItemDetail({
           {item.number !== null && item.kind === 'alert' && <span className='shrink-0 font-mono'>#{item.number}</span>}
         </span>
         <div className='flex shrink-0 gap-1'>
+          {mergeAction}
           {item.url && (
             <Tooltip>
               <TooltipTrigger
@@ -210,6 +218,13 @@ export function ItemDetail({
               item={item}
               showLabel
             />
+            {isPull && !linkedItemPending && (
+              <PullRequestChecks
+                checks={item.checks}
+                loading={checksLoading}
+                badge
+              />
+            )}
             {!linkedItemPending && (
               <AuthorByline item={item}>
                 {item.kind === 'issue' && (
@@ -244,7 +259,12 @@ export function ItemDetail({
                 />
               )}
               {item.labels.map(label => (
-                <li key={label.name}><LabelBadge label={label} /></li>
+                <li key={label.name}>
+                  <LabelBadge
+                    label={label}
+                    onFilter={item.kind === 'issue' || isPull ? onFilterLabel : undefined}
+                  />
+                </li>
               ))}
               {item.tag && (
                 <li>
@@ -266,13 +286,13 @@ export function ItemDetail({
               onOpenRelatedUrl={onOpenRelatedUrl}
             />
           )}
-          {isPull && !linkedItemPending && pullDevelopment?.issues && (
+          {development?.issues && (
             <DevelopmentLinks
               key={item.id}
-              issues={pullDevelopment.issues}
+              issues={development.issues}
               repository={item.repo}
               state={item.state}
-              stale={pullDevelopmentStale || pullDevelopment.linksStale}
+              stale={pullDevelopmentStale || development.linksStale}
               onOpenRelatedUrl={onOpenRelatedUrl}
             />
           )}
@@ -287,6 +307,10 @@ export function ItemDetail({
               />
             </section>
           )}
+          <CommentReactions
+            reactions={reactions}
+            className='pack-detail-block mt-3'
+          />
         </div>
         {linkedItemPending && (
           <p className='border-b border-border p-4 text-xs text-muted-foreground'>Pull request details are unavailable in the local cache.</p>
@@ -332,6 +356,7 @@ export function ItemDetail({
                       entry={entry}
                       reason={discussionReason(entry, markers.get(entry.id))}
                       fullName={item.repo}
+                      showReactions={isPull}
                     />
                   ))}
                 </ol>}
@@ -401,13 +426,15 @@ function AuthorByline({ item, children }: AuthorBylineProps) {
 interface DiscussionCardProps {
   entry: ReturnType<typeof discussionTimeline>[number]
   fullName: string
+  showReactions: boolean
 }
 
 interface DiscussionEntryProps extends DiscussionCardProps {
   reason?: string
 }
 
-function DiscussionEntry({ entry, fullName, reason }: DiscussionEntryProps) {
+function DiscussionEntry({ reason, ...content }: DiscussionEntryProps) {
+  const { entry } = content
   const [expanded, setExpanded] = useState(false)
 
   return (
@@ -444,23 +471,20 @@ function DiscussionEntry({ entry, fullName, reason }: DiscussionEntryProps) {
             {expanded && (
               <div className='pack-detail-block border-t border-border'>
                 <DiscussionContent
-                  entry={entry}
-                  fullName={fullName}
+                  {...content}
                   disclosure
                 />
               </div>
             )}
           </details>
         )
-        : <DiscussionCard
-          entry={entry}
-          fullName={fullName}
-        />}
+        : <DiscussionCard {...content} />}
     </li>
   )
 }
 
-const DiscussionCard = memo(function DiscussionCard({ entry, fullName }: DiscussionCardProps) {
+const DiscussionCard = memo(function DiscussionCard(content: DiscussionCardProps) {
+  const { entry } = content
   return (
     <div className='relative flex items-start gap-2.5'>
       <AuthorAvatar
@@ -469,10 +493,7 @@ const DiscussionCard = memo(function DiscussionCard({ entry, fullName }: Discuss
         className='relative size-8'
       />
       <article className='min-w-0 flex-1 overflow-hidden rounded-lg border border-border'>
-        <DiscussionContent
-          entry={entry}
-          fullName={fullName}
-        />
+        <DiscussionContent {...content} />
       </article>
     </div>
   )
@@ -482,7 +503,7 @@ interface DiscussionContentProps extends DiscussionCardProps {
   disclosure?: boolean
 }
 
-function DiscussionContent({ entry, fullName, disclosure = false }: DiscussionContentProps) {
+function DiscussionContent({ entry, fullName, showReactions, disclosure = false }: DiscussionContentProps) {
   const { author, createdAt, updatedAt, body, kind, path, line, url } = entry
   const edited = updatedAt && Date.parse(updatedAt) > Date.parse(createdAt) ? updatedAt : null
   const [linkError, setLinkError] = useState(false)
@@ -554,6 +575,12 @@ function DiscussionContent({ entry, fullName, disclosure = false }: DiscussionCo
             fullName={fullName}
           />
         </div>
+      )}
+      {showReactions && (
+        <CommentReactions
+          reactions={entry.reactions}
+          className='px-3 pb-2.5'
+        />
       )}
     </>
   )

@@ -25,6 +25,10 @@ fn pull(number: u64, state: &str) -> Value {
     })
 }
 
+fn reaction(content: &str, count: u64) -> Value {
+    json!({"content": content, "reactors": {"totalCount": count}})
+}
+
 #[test]
 fn batches_links_and_continues_only_the_pending_issue() {
     let fields = [Field::linked(4), Field::linked(8)];
@@ -71,6 +75,7 @@ fn isolates_projects_permission_errors_and_preserves_known_empty_sections() {
         Field::related(4, "blocking"),
         Field::related(4, "blockedBy"),
         Field::mentions(4),
+        Field::reactions(4, false),
         Field::projects(4),
     ];
     let values = read_fields(&fields, |_| {
@@ -86,20 +91,130 @@ fn isolates_projects_permission_errors_and_preserves_known_empty_sections() {
                 "p4": {"number": 4, "blocking": page(json!([]), 0, None)},
                 "p5": {"number": 4, "blockedBy": page(json!([]), 0, None)},
                 "p6": {"number": 4, "timelineItems": page(json!([]), 0, None)},
-                "p7": {"number": 4, PROJECTS: null},
+                "p7": {"number": 4, REACTIONS: [reaction("THUMBS_UP", 1)]},
+                "p8": {"number": 4, PROJECTS: null},
             }),
-            json!([{"path": ["repository", "p7", PROJECTS]}]),
+            json!([{"path": ["repository", "p8", PROJECTS]}]),
         ))
     })
     .unwrap();
     let details = issue_details(values, "acme/demo", 4);
     assert!(details.linked_pull_requests.unwrap().is_empty());
     assert_eq!(details.unavailable, [IssueDetailSection::Projects]);
+    assert_eq!(
+        details.reactions,
+        Some(vec![CommentReaction {
+            kind: CommentReactionKind::ThumbsUp,
+            count: 1,
+        }])
+    );
     assert!(details.milestone.is_none());
     assert_eq!(
         details.related_issues.unwrap()[0].url,
         "https://github.com/Elsewhere/Tools/issues/1"
     );
+}
+
+#[test]
+fn reads_pull_request_reactions_when_other_fields_are_unavailable() {
+    use CommentReactionKind::*;
+
+    let fields = [
+        Field::closing(9),
+        Field::branches(9),
+        Field::reactions(9, true),
+    ];
+    let values = read_fields(&fields, |pending| {
+        let (query, _) = build_query("acme", "demo", pending);
+        assert!(query.contains(
+            "p2: pullRequest(number: 9) { number reactionGroups { content reactors { totalCount } }"
+        ));
+        Ok(response(
+            json!({"p2": {"number": 9, REACTIONS: [
+                reaction("THUMBS_UP", 1), reaction("THUMBS_DOWN", 2),
+                reaction("LAUGH", 3), reaction("HOORAY", 4), reaction("CONFUSED", 5),
+                reaction("HEART", 6), reaction("ROCKET", 7), reaction("EYES", 8),
+                reaction("UNKNOWN", 9),
+            ]}}),
+            json!([]),
+        ))
+    })
+    .unwrap();
+    let development = parse_pull_development(values).unwrap();
+    assert!(development.issues.is_none() && development.branches.is_none());
+    assert_eq!(
+        development
+            .reactions
+            .unwrap()
+            .into_iter()
+            .map(|reaction| (reaction.kind, reaction.count))
+            .collect::<Vec<_>>(),
+        [
+            (ThumbsUp, 1),
+            (ThumbsDown, 2),
+            (Laugh, 3),
+            (Hooray, 4),
+            (Confused, 5),
+            (Heart, 6),
+            (Rocket, 7),
+            (Eyes, 8),
+        ]
+    );
+}
+
+#[test]
+fn separates_unavailable_reactions_from_known_empty_counts_and_other_fields() {
+    let fields = [
+        Field::closing(9),
+        Field::branches(9),
+        Field::reactions(9, true),
+    ];
+    let no_errors = json!([]);
+    for (field, errors, expected) in [
+        (json!({"number": 9}), no_errors.clone(), None),
+        (
+            json!({"number": 9, REACTIONS: null}),
+            no_errors.clone(),
+            None,
+        ),
+        (
+            json!({"number": 9, REACTIONS: [{"content": "ROCKET"}]}),
+            no_errors.clone(),
+            None,
+        ),
+        (
+            json!({"number": 9, REACTIONS: []}),
+            json!([{"path": ["repository", "p2", REACTIONS]}]),
+            None,
+        ),
+        (
+            json!({"number": 9, REACTIONS: []}),
+            no_errors.clone(),
+            Some(Vec::new()),
+        ),
+        (
+            json!({"number": 9, REACTIONS: [reaction("ROCKET", 0)]}),
+            no_errors,
+            Some(Vec::new()),
+        ),
+    ] {
+        let values = read_fields(&fields, |_| {
+            Ok(response(
+                json!({
+                    "p0": {"number": 9, "closingIssuesReferences": page(json!([]), 0, None)},
+                    "p1": {"number": 9, "head": "feature", "base": "main"},
+                    "p2": field,
+                }),
+                errors.clone(),
+            ))
+        })
+        .unwrap();
+        let development = parse_pull_development(values).unwrap();
+        assert_eq!(development.reactions, expected);
+        assert_eq!(development.issues, Some(Vec::new()));
+        assert_eq!(development.branches.unwrap().head, "feature");
+        assert!(!development.links_stale);
+    }
 }
 
 #[test]

@@ -50,6 +50,8 @@ fn main() {
             commands::refresh_issue_relationships_batch,
             commands::load_pull_development,
             commands::refresh_pull_development,
+            commands::pull_merge::load_pull_merge_options,
+            commands::pull_merge::merge_pull_request,
             commands::load_discussion_markers,
             commands::refresh_discussion_markers,
             commands::load_pull_request_reviews,

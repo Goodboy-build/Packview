@@ -35,19 +35,40 @@ const toneStyles = {
   }
 } satisfies Record<CheckTone, { Icon: typeof Check, color: string }>
 
+const badgeTones: Partial<Record<CheckTone, string>> = {
+  success: 'border-(--live)/25 bg-(--live)/10',
+  failure: 'border-destructive/25 bg-destructive/10',
+  pending: 'border-(--warning)/25 bg-(--warning)/10'
+}
+
+const badgeShape = 'rounded-full border px-1.5 py-0.5 text-[11px] leading-none'
+
 interface PullRequestChecksProps {
   checks?: PullRequestCheckState | null
   loading?: boolean
+  badge?: boolean
 }
 
 interface ChecksTooltipProps {
   summary: NonNullable<ReturnType<typeof summarizePullRequestChecks>>
+  badge: boolean
 }
 
-export function PullRequestChecks({ checks, loading }: PullRequestChecksProps) {
+export function PullRequestChecks({ checks, loading, badge = false }: PullRequestChecksProps) {
   const summary = summarizePullRequestChecks(checks)
   if (summary) {
-    return <ChecksTooltip summary={summary} />
+    return <ChecksTooltip
+      summary={summary}
+      badge={badge}
+    />
+  }
+
+  if (badge && loading) {
+    return (
+      <span className={cn(badgeShape, 'border-border bg-muted/40 text-muted-foreground')}>
+        CI: Checking…
+      </span>
+    )
   }
 
   return loading
@@ -69,15 +90,21 @@ export function PullRequestChecks({ checks, loading }: PullRequestChecksProps) {
     : null
 }
 
-function ChecksTooltip({ summary }: ChecksTooltipProps) {
+function ChecksTooltip({ summary, badge }: ChecksTooltipProps) {
   const { jobs, passed, total, stale, tone } = summary
   const triggerId = useId()
   const tooltipId = useId()
   const trigger = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState(false)
   const { Icon, color } = toneStyles[tone]
+  const count = `${passed}/${total}`
+  const badgeLabel = tone === 'success' ? 'CI: Passed' : `CI: ${count}`
 
   useEffect(() => {
+    if (badge) {
+      return
+    }
+
     const row = trigger.current?.closest('button, [role="button"]')
     if (!row) {
       return
@@ -100,10 +127,10 @@ function ChecksTooltip({ summary }: ChecksTooltipProps) {
       row.removeEventListener('pointerdown', dismiss)
       row.removeEventListener('click', dismiss)
     }
-  }, [])
+  }, [badge])
 
   useEffect(() => {
-    if (!open) {
+    if (!open || badge) {
       return
     }
 
@@ -122,7 +149,7 @@ function ChecksTooltip({ summary }: ChecksTooltipProps) {
         row.removeAttribute('aria-describedby')
       }
     }
-  }, [open, tooltipId])
+  }, [badge, open, tooltipId])
 
   return (
     <Tooltip
@@ -133,19 +160,24 @@ function ChecksTooltip({ summary }: ChecksTooltipProps) {
       <TooltipTrigger
         id={triggerId}
         render={<span ref={trigger} />}
-        data-slot='pull-request-checks'
-        className='inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium tabular-nums text-muted-foreground'
+        data-slot={badge ? 'pull-request-checks-badge' : 'pull-request-checks'}
+        data-tone={badge ? tone : undefined}
+        tabIndex={badge ? 0 : undefined}
+        className={cn(
+          'inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium tabular-nums',
+          badge ? [badgeShape, badgeTones[tone] ?? 'border-border bg-muted/40', color, 'focus-visible:outline-2 focus-visible:outline-ring'] : 'text-muted-foreground'
+        )}
       >
         <Icon
           className={cn('size-3 shrink-0', color)}
           aria-hidden='true'
         />
-        <span aria-hidden='true'>{passed}/{total}</span>
+        <span aria-hidden='true'>{badge ? badgeLabel : count}</span>
         <span className='sr-only'>{stale ? 'Last known checks' : 'Checks'}: {passed} of {total} passed</span>
       </TooltipTrigger>
       <TooltipContent
         id={tooltipId}
-        side='right'
+        side={badge ? 'bottom' : 'right'}
         align='start'
         sideOffset={7}
         className='grid w-72 max-w-[calc(100vw-1rem)] gap-1 border border-border bg-(--popover) px-0 py-2 text-foreground shadow-lg [&>[data-side]]:bg-(--popover)'

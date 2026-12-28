@@ -1,3 +1,5 @@
+import { Button } from '@base-ui/react/button'
+
 import type { Label } from '@/lib/bindings'
 
 import { cn } from '@/lib/utils'
@@ -5,6 +7,7 @@ import { cn } from '@/lib/utils'
 interface LabelBadgeProps {
   label: Label
   truncate?: boolean
+  onFilter?: (name: string) => void
 }
 
 function channelLuminance(value: number) {
@@ -43,15 +46,19 @@ function labelColors(color: Label['color']) {
   }
 }
 
-export function LabelBadge({ label, truncate = false }: LabelBadgeProps) {
+export function LabelBadge({ label, truncate = false, onFilter }: LabelBadgeProps) {
+  const Badge = onFilter ? Button : 'span'
   return (
-    <span
+    <Badge
       className={cn(
         'inline-block min-w-0 max-w-full rounded-full border border-muted-foreground/20 bg-muted-foreground/5 px-2 py-0.5 text-[11px] leading-[14px] font-medium text-muted-foreground',
-        truncate ? 'truncate' : 'wrap-anywhere'
+        truncate ? 'truncate' : 'wrap-anywhere',
+        onFilter && 'pointer-events-auto hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
       )}
       style={labelColors(label.color)}
       title={truncate ? label.name : undefined}
-    >{label.name}</span>
+      aria-label={onFilter ? `Filter activity by label ${label.name}` : undefined}
+      onClick={onFilter ? () => onFilter(label.name) : undefined}
+    >{label.name}</Badge>
   )
 }

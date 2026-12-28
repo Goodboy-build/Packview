@@ -14,6 +14,8 @@ export function useVisiblePullChecks(setRepositories: Dispatch<SetStateAction<Re
   const [loadingPullChecks, setLoadingPullChecks] = useState<ReadonlyMap<string, VisiblePullCheck>>(() => new Map())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const activeRepositories = useRef(new Set<string>())
+  const visibleRows = useRef<readonly VisiblePullCheck[]>([])
+  const detail = useRef<VisiblePullCheck | null>(null)
   const mounted = useRef(false)
 
   useEffect(() => {
@@ -88,11 +90,27 @@ export function useVisiblePullChecks(setRepositories: Dispatch<SetStateAction<Re
     timer.current = setTimeout(drainChecks, checkDelayMs)
   }, [drainChecks])
 
-  const requestVisiblePullChecks = useCallback((targets: readonly VisiblePullCheck[]) => {
-    queue.replace(targets)
+  const updateTargets = useCallback(() => {
+    const target = detail.current
+    queue.replace(target ? [target, ...visibleRows.current.filter(row => row.id !== target.id)] : visibleRows.current)
     publishLoadingPullChecks()
     schedulePullCheckDrain()
   }, [publishLoadingPullChecks, queue, schedulePullCheckDrain])
+
+  const requestVisiblePullChecks = useCallback((targets: readonly VisiblePullCheck[]) => {
+    visibleRows.current = targets
+    updateTargets()
+  }, [updateTargets])
+
+  const requestDetailPullChecks = useCallback((target: VisiblePullCheck | null) => {
+    detail.current = target
+    updateTargets()
+  }, [updateTargets])
+
+  useEffect(() => {
+    document.addEventListener('visibilitychange', schedulePullCheckDrain)
+    return () => document.removeEventListener('visibilitychange', schedulePullCheckDrain)
+  }, [schedulePullCheckDrain])
 
   const invalidateVisiblePullChecks = useCallback((repositories: readonly string[]) => {
     queue.invalidate(repositories)
@@ -102,6 +120,7 @@ export function useVisiblePullChecks(setRepositories: Dispatch<SetStateAction<Re
   return {
     invalidateVisiblePullChecks,
     loadingPullChecks,
+    requestDetailPullChecks,
     requestVisiblePullChecks,
     schedulePullCheckDrain
   }

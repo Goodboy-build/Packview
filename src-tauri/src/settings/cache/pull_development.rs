@@ -48,6 +48,7 @@ pub(in crate::settings) fn save_pull_development(
     if let Some(previous) = pull_development(&transaction, repository, number)? {
         development.branches = development.branches.or(previous.branches);
         development.issues = development.issues.or(previous.issues);
+        development.reactions = development.reactions.or(previous.reactions);
     }
     let record = PullDevelopmentRecord {
         number,
@@ -65,7 +66,7 @@ pub(in crate::settings) fn save_pull_development(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{ClosingIssue, PullRequestBranches};
+    use crate::models::{ClosingIssue, CommentReaction, CommentReactionKind, PullRequestBranches};
     use rusqlite::params;
 
     #[test]
@@ -102,6 +103,7 @@ mod tests {
             .unwrap();
         assert_eq!(legacy.issues, Some(vec![issue]));
         assert!(legacy.branches.is_none());
+        assert!(legacy.reactions.is_none());
         assert_eq!(pull_development(&connection, &repository, 9).unwrap(), None);
 
         let current = PullRequestDevelopment {
@@ -111,6 +113,10 @@ mod tests {
             }),
             issues: Some(Vec::new()),
             links_stale: false,
+            reactions: Some(vec![CommentReaction {
+                kind: CommentReactionKind::Rocket,
+                count: 2,
+            }]),
         };
         save_pull_development(
             &mut connection,
@@ -131,7 +137,34 @@ mod tests {
         assert_eq!(stale, current);
         assert_eq!(
             pull_development(&connection, &repository, 5).unwrap(),
-            Some(current)
+            Some(current.clone())
+        );
+        let missing = save_pull_development(
+            &mut connection,
+            &repository,
+            5,
+            "2026-03-08T12:00:00Z".into(),
+            PullRequestDevelopment::default(),
+        )
+        .unwrap();
+        assert_eq!(missing, current);
+        let cleared = save_pull_development(
+            &mut connection,
+            &repository,
+            5,
+            "2026-03-08T12:00:00Z".into(),
+            PullRequestDevelopment {
+                reactions: Some(Vec::new()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(cleared.reactions, Some(Vec::new()));
+        assert_eq!(cleared.branches, current.branches);
+        assert_eq!(cleared.issues, current.issues);
+        assert_eq!(
+            pull_development(&connection, &repository, 5).unwrap(),
+            Some(cleared)
         );
 
         super::super::remove(&connection, &repository).unwrap();

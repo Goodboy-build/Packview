@@ -1,4 +1,4 @@
-import { type ComponentProps,createElement } from 'react'
+import { type ComponentProps, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
@@ -10,6 +10,8 @@ function renderOverview(props: Partial<ComponentProps<typeof Overview>> = {}) {
   return renderToStaticMarkup(createElement(Overview, {
     items: [],
     selectedItemId: null,
+    labelFilter: null,
+    onLabelFilterChange: () => undefined,
     onSelect: () => undefined,
     ...props
   }))
@@ -179,24 +181,24 @@ describe('All activity dashboard', () => {
   })
 })
 
-it('places matching pins before pagination and keeps linked pull controls outside the issue button', () => {
-  const ordinary: FeedItem = {
-    id: 'acme/demo:issue:1',
-    kind: 'issue',
-    number: 1,
-    repo: 'acme/demo',
-    title: 'Ordinary open issue',
-    url: '',
-    body: null,
-    author: null,
-    labels: [],
-    state: 'open',
-    createdAt: '2026-12-01T10:00:00Z',
-    updatedAt: '2026-12-01T10:00:00Z',
-    tag: null,
-    severity: null
-  }
+const ordinary: FeedItem = {
+  id: 'acme/demo:issue:1',
+  kind: 'issue',
+  number: 1,
+  repo: 'acme/demo',
+  title: 'Ordinary open issue',
+  url: '',
+  body: null,
+  author: null,
+  labels: [],
+  state: 'open',
+  createdAt: '2026-12-01T10:00:00Z',
+  updatedAt: '2026-12-01T10:00:00Z',
+  tag: null,
+  severity: null
+}
 
+it('places matching pins before pagination and keeps linked pull controls outside the issue button', () => {
   const pinned = {
     ...ordinary,
     id: 'acme/demo:issue:150',
@@ -243,4 +245,48 @@ it('places matching pins before pagination and keeps linked pull controls outsid
   expect(cardsOnly).toContain('Pinned issues')
   expect(cardsOnly).not.toContain('No activity in this view')
   expect(cardsOnly).not.toContain('aria-label="Activity results"')
+})
+
+it('shows the active label and keeps matching pin and pull label buttons outside the item buttons', () => {
+  const markup = renderOverview({
+    labelFilter: { name: 'dependencies' },
+    items: [{
+      ...ordinary,
+      pinned: true,
+      labels: [{
+        name: 'Dependencies',
+        color: '008672'
+      }]
+    }, {
+      ...ordinary,
+      kind: 'pull',
+      id: 'acme/demo:pull:2',
+      number: 2,
+      title: 'Update the framework',
+      labels: [{
+        name: 'dependencies',
+        color: null
+      }]
+    }, {
+      ...ordinary,
+      id: 'acme/demo:issue:3',
+      number: 3,
+      title: 'Fix dependencies for Windows'
+    }, {
+      ...ordinary,
+      kind: 'release',
+      id: 'acme/demo:release:4',
+      number: null,
+      title: 'Publish an update',
+      tag: 'dependencies'
+    }]
+  })
+
+  expect(markup).toContain('aria-label="Clear label filter: dependencies"')
+  expect(markup).toContain('aria-label="All (2)"')
+  expect(markup).toContain('aria-label="Releases (1)"')
+  expect(markup).not.toContain('Fix dependencies for Windows')
+  expect(markup).not.toContain('Publish an update')
+  expect(markup).toMatch(/Ordinary open issue.*?<\/button><div[^>]*><button[^>]*aria-label="Filter activity by label Dependencies"/)
+  expect(markup).toMatch(/Update the framework.*?<\/button><div[^>]*><button[^>]*aria-label="Filter activity by label dependencies"/)
 })

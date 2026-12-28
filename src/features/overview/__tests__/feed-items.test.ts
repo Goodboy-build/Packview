@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { RepositorySnapshot } from '@/lib/bindings'
 
-import { collectFeedItems, countFeedItems, defaultFeedState, filterPersonalFeed, searchFeed } from '../feed-items'
+import { collectFeedItems, countFeedItems, defaultFeedState, filterFeedByLabel, filterPersonalFeed, searchFeed } from '../feed-items'
 import { sameActivity } from '../use-activity-items'
 
 const status = {
@@ -194,6 +194,51 @@ describe('activity feed', () => {
     expect(searchFeed(items, 'Store SAFARI #12 bug', 'all', 'all').map(item => item.kind)).toEqual(['issue'])
     expect(searchFeed(items, 'V1.0.0', 'release', 'all')).toHaveLength(1)
     expect(searchFeed(items, 'example high', 'alert', 'all')).toHaveLength(1)
+  })
+
+  it('matches the complete label name across repositories, regardless of case or color', () => {
+    const items = collectFeedItems([{
+      ...snapshot,
+      issues: [common, {
+        ...common,
+        number: 13,
+        title: 'Bug in checkout',
+        labels: [{
+          name: 'bug report',
+          color: 'd73a4a'
+        }]
+      }],
+      pullRequests: [],
+      releases: [{
+        ...snapshot.releases[0],
+        tagName: 'bug'
+      }]
+    }, {
+      ...snapshot,
+      repository: {
+        ...snapshot.repository,
+        id: 2,
+        fullName: 'acme/fork'
+      },
+      issues: [],
+      pullRequests: [{
+        ...snapshot.pullRequests[1],
+        labels: [{
+          name: 'BUG',
+          color: null
+        }]
+      }]
+    }])
+
+    const labeled = filterFeedByLabel(items, 'Bug')
+
+    expect(labeled.map(item => item.id)).toEqual(['acme/fork:pull:13', 'acme/store:issue:12'])
+    expect(searchFeed(labeled, 'Safari', 'issue', 'open').map(item => item.id)).toEqual(['acme/store:issue:12'])
+    expect(searchFeed(filterPersonalFeed(labeled, 'my-work', 'octocat'), '', 'pull', 'open').map(item => item.id))
+      .toEqual(['acme/fork:pull:13'])
+
+    expect(searchFeed(labeled, '', 'pull', 'closed')).toEqual([])
+    expect(filterFeedByLabel(items, null)).toBe(items)
   })
 
   it('finds cached advisory text and metadata together', () => {

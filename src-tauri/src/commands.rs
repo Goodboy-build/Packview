@@ -27,6 +27,8 @@ use std::{
 use tauri::State;
 use time::{format_description::well_known::Rfc3339, Duration, OffsetDateTime};
 
+pub(crate) mod pull_merge;
+
 const ALERT_SCHEMA_VERSION: u32 = 1;
 
 async fn background<T: Send + 'static>(

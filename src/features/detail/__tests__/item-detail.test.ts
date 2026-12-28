@@ -156,6 +156,7 @@ function renderDetail(
     canComment: false,
     onPostComment: async () => {},
     onOpenGitHub: async () => {},
+    onFilterLabel: () => {},
     onClose: () => {}
   }))
 }
@@ -164,6 +165,66 @@ function issueByline(markup: string) {
   const opening = markup.indexOf('opened on')
   return markup.slice(opening, markup.indexOf('</div>', opening))
 }
+
+it.each([
+  [['SUCCESS', 'SUCCESS'], 'CI: Passed', 'success'],
+  [['SUCCESS', 'SUCCESS', 'IN_PROGRESS'], 'CI: 2/3', 'pending'],
+  [['SUCCESS', 'FAILURE'], 'CI: 1/2', 'failure']
+] as const)('shows pull request CI beside the status for %j', (states, label, tone) => {
+  const pull: FeedItem = {
+    ...issue,
+    kind: 'pull',
+    checks: {
+      headSha: 'head',
+      status: 'ready',
+      checkedAt: issue.updatedAt,
+      updatedAt: issue.updatedAt,
+      jobs: states.map(state => ({
+        name: state,
+        workflow: null,
+        state
+      }))
+    }
+  }
+
+  const markup = renderDetail([], pull)
+  expect(markup).toMatch(/data-tone="positive"[\s\S]*?>open<\/span><\/span><span[^>]*data-slot="pull-request-checks-badge"/)
+  expect(markup).toContain(`data-tone="${tone}"`)
+  expect(markup).toContain(`>${label}</span>`)
+  expect(renderDetail([], {
+    ...pull,
+    kind: 'issue'
+  })).not.toContain('pull-request-checks-badge')
+
+  expect(renderDetail([], pull, undefined, true)).not.toContain('pull-request-checks-badge')
+})
+
+it('offers label filters in issue and pull request details and leaves release tags passive', () => {
+  const labels = [{
+    name: 'dependencies',
+    color: null
+  }]
+
+  for (const kind of ['issue', 'pull'] as const) {
+    const markup = renderDetail([], {
+      ...issue,
+      kind,
+      labels
+    })
+
+    expect(markup).toMatch(/<button[^>]*aria-label="Filter activity by label dependencies"[^>]*>dependencies<\/button>/)
+  }
+
+  const release = renderDetail([], {
+    ...issue,
+    kind: 'release',
+    number: null,
+    tag: 'dependencies'
+  })
+
+  expect(release).not.toContain('Filter activity by label')
+  expect(release).toContain('>dependencies</span>')
+})
 
 describe('ItemDetail issue relationships', () => {
   it('orders project, parent, blocker and milestone chips before labels without repeating them in metadata', () => {
@@ -434,6 +495,65 @@ describe('ItemDetail issue relationships', () => {
 })
 
 describe('ItemDetail discussion', () => {
+  it('places read-only reaction badges below the matching pull request comments and replies', () => {
+    const conversation: IssueComment = {
+      ...firstComment,
+      reactions: [{
+        kind: 'thumbsUp',
+        count: 1
+      }, {
+        kind: 'eyes',
+        count: 0
+      }]
+    }
+
+    const reply: PullReviewEntry = {
+      id: 'review-comment:50',
+      kind: 'lineComment',
+      author: 'reviewer',
+      authorAvatarUrl: null,
+      body: 'Inline reply',
+      url: 'https://github.com/northstar/desktop/pull/42#discussion_r50',
+      createdAt: '2026-12-03T11:00:00Z',
+      updatedAt: null,
+      state: null,
+      path: 'src/focus.ts',
+      line: 42,
+      replyToId: 'review-comment:49',
+      reviewId: null,
+      reactions: [{
+        kind: 'heart',
+        count: 2
+      }]
+    }
+
+    const pull = {
+      ...issue,
+      kind: 'pull' as const
+    }
+
+    const markup = renderDetail([conversation, secondComment], pull, [reply])
+    const cards = markup.match(/<article\b[^>]*>.*?<\/article>/gs) ?? []
+    expect(cards).toHaveLength(3)
+    expect(cards[0]).toMatch(/First reply.*?aria-label="Reactions".*?>👍<\/span>.*?<\/span>1<\/li>/s)
+    expect(cards[0]).not.toContain('👀')
+    expect(cards[0]).not.toContain('❤️')
+    expect(cards[1]).toContain('Second reply')
+    expect(cards[1]).not.toContain('aria-label="Reactions"')
+    expect(cards[2]).toMatch(/Inline reply.*?aria-label="Reactions".*?>❤️<\/span>.*?<\/span>2<\/li>/s)
+    expect(cards[0]).not.toMatch(/aria-label="Reactions".*?<button/s)
+    expect(renderDetail([conversation])).not.toContain('aria-label="Reactions"')
+
+    const collapsed = renderDetail([], pull, [reply], false, undefined, false, [{
+      id: reply.id,
+      isResolved: true,
+      minimizedReason: null
+    }])
+
+    expect(collapsed).toContain('Resolved')
+    expect(collapsed).not.toContain('aria-label="Reactions"')
+  })
+
   it('renders formatted comments chronologically in a reply-only timeline', () => {
     const markup = renderDetail([secondComment, firstComment])
 
@@ -771,6 +891,62 @@ describe('ItemDetail pull request branches', () => {
 
     expect(markup).toContain('>northstar/desktop</span>')
     expect(markup).not.toContain('Copy source branch')
+  })
+})
+
+describe('ItemDetail description reactions', () => {
+  function renderWithReactions(kind: FeedItem['kind'], body: string | null, linkedItemPending = false) {
+    return renderToStaticMarkup(createElement(ItemDetail, {
+      item: {
+        ...issue,
+        kind,
+        body
+      },
+      linkedItemPending,
+      comments: [],
+      issueDetails: {
+        ...issueRelationships,
+        reactions: [{
+          kind: 'thumbsUp',
+          count: 1
+        }]
+      },
+      pullDevelopment: {
+        branches: null,
+        issues: null,
+        linksStale: false,
+        reactions: [{
+          kind: 'rocket',
+          count: 2
+        }]
+      },
+      canComment: false,
+      onPostComment: async () => {},
+      onOpenGitHub: async () => {},
+      onClose: () => {}
+    }))
+  }
+
+  it.each([
+    ['issue', '👍', 1],
+    ['pull', '🚀', 2]
+  ] as const)('shows %s reactions after the description and when the body is empty', (kind, emoji, count) => {
+    const withBody = renderWithReactions(kind, 'Opening description')
+    const withoutBody = renderWithReactions(kind, null)
+    expect(withBody).toMatch(/aria-label="Description".*?Opening description.*?<\/section><ul[^>]*aria-label="Reactions"/s)
+    expect(withoutBody).not.toContain('aria-label="Description"')
+
+    for (const markup of [withBody, withoutBody]) {
+      const reactions = markup.match(/<ul[^>]*aria-label="Reactions"[^>]*>.*?<\/ul>/s)?.[0] ?? ''
+      expect(reactions).toContain(`>${emoji}</span>`)
+      expect(reactions).toContain(`</span>${count}</li>`)
+      expect(reactions.match(/<li\b/g)).toHaveLength(1)
+    }
+  })
+
+  it('omits description reactions from releases and uncached linked pull requests', () => {
+    expect(renderWithReactions('release', 'Release notes')).not.toContain('aria-label="Reactions"')
+    expect(renderWithReactions('pull', null, true)).not.toContain('aria-label="Reactions"')
   })
 })
 

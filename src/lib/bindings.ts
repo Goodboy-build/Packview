@@ -16,7 +16,15 @@ export type ClosingIssue = { repository: string, number: number, title: string, 
 
 export type PullRequestBranches = { head: string, base: string }
 
-export type PullRequestDevelopment = { branches: PullRequestBranches | null, issues: Array<ClosingIssue> | null, linksStale: boolean }
+export type PullRequestDevelopment = { branches: PullRequestBranches | null, issues: Array<ClosingIssue> | null, linksStale: boolean, reactions?: Array<CommentReaction> }
+
+export type PullMergeMethod = 'merge' | 'squash' | 'rebase'
+
+export type PullMergeOptions = { title: string, baseBranch: string, headSha: string, login: string, methods: Array<PullMergeMethod>, defaultMethod: PullMergeMethod | null, blockedReason: string | null }
+
+export type PullMergeRequest = { repositoryId: number, baseBranch: string, headSha: string, login: string, method: PullMergeMethod }
+
+export type PullMergeResult = { mergedAt: string, updatedAt: string }
 
 export type RelatedIssueKind = 'parent' | 'subIssue' | 'blocking' | 'blockedBy'
 
@@ -28,7 +36,7 @@ export type IssueMention = { kind: IssueMentionKind, repository: string, number:
 
 export type IssueDetailSection = 'milestone' | 'projects' | 'linkedPullRequests' | 'relatedIssues' | 'mentionedIn'
 
-export type IssueRelationships = { milestone: IssueMilestone | null, projects: Array<IssueProject> | null, linkedPullRequests: Array<LinkedPullRequest> | null, relatedIssues: Array<RelatedIssue> | null, mentionedIn?: Array<IssueMention>, checkedAt: string | null, unavailable: Array<IssueDetailSection> }
+export type IssueRelationships = { milestone: IssueMilestone | null, projects: Array<IssueProject> | null, linkedPullRequests: Array<LinkedPullRequest> | null, relatedIssues: Array<RelatedIssue> | null, mentionedIn?: Array<IssueMention>, reactions?: Array<CommentReaction>, checkedAt: string | null, unavailable: Array<IssueDetailSection> }
 
 export type IssueLinkPatch = { number: number, linkedPullRequests: Array<LinkedPullRequest> | null, checkedAt: string | null, unavailable: boolean }
 
@@ -48,11 +56,15 @@ export type Release = { id: number, tagName: string, name: string | null, body: 
 
 export type Alert = { number: number, title: string, packageName: string, ecosystem: string | null, vulnerableVersionRange: string | null, firstPatchedVersion: string | null, description: string | null, ghsaId: string | null, cveId: string | null, manifestPath: string | null, severity: string, state: string, url: string, createdAt: string, updatedAt: string }
 
-export type IssueComment = { id: number, issueNumber: number, body: string, url: string, author: string | null, authorAvatarUrl?: string, createdAt: string, updatedAt: string }
+export type CommentReactionKind = 'thumbsUp' | 'thumbsDown' | 'laugh' | 'hooray' | 'confused' | 'heart' | 'rocket' | 'eyes'
+
+export type CommentReaction = { kind: CommentReactionKind, count: number }
+
+export type IssueComment = { id: number, issueNumber: number, body: string, url: string, author: string | null, authorAvatarUrl?: string, createdAt: string, updatedAt: string, reactions?: Array<CommentReaction> }
 
 export type PullReviewKind = 'review' | 'lineComment'
 
-export type PullReviewEntry = { id: string, kind: PullReviewKind, author: string | null, authorAvatarUrl: string | null, body: string, url: string, createdAt: string, updatedAt: string | null, state: string | null, path: string | null, line: number | null, replyToId: string | null, reviewId: string | null }
+export type PullReviewEntry = { id: string, kind: PullReviewKind, author: string | null, authorAvatarUrl: string | null, body: string, url: string, createdAt: string, updatedAt: string | null, state: string | null, path: string | null, line: number | null, replyToId: string | null, reviewId: string | null, reactions?: Array<CommentReaction> }
 
 export type DiscussionMarker = { id: string, isResolved?: boolean, isOutdated?: boolean, isCollapsed?: boolean, minimizedReason: string | null }
 

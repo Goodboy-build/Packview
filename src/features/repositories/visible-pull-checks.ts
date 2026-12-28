@@ -1,3 +1,4 @@
+import type { FeedItem } from '@/features/overview/feed-items'
 import type { PullRequestCheckUpdate, RepositorySnapshot } from '@/lib/bindings'
 
 export interface VisiblePullCheck {
@@ -7,6 +8,21 @@ export interface VisiblePullCheck {
   number: number
   headSha: string | null
   updatedAt: string
+}
+
+export function pullCheckTarget(item?: FeedItem): VisiblePullCheck | null {
+  if (item?.kind !== 'pull' || item.number === null || item.repositoryId === undefined) {
+    return null
+  }
+
+  return {
+    id: item.id,
+    repo: item.repo,
+    repositoryId: item.repositoryId,
+    number: item.number,
+    headSha: item.headSha ?? null,
+    updatedAt: item.updatedAt
+  }
 }
 
 interface Entry {

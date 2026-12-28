@@ -15,10 +15,11 @@ interface PinnedIssueCardsProps {
   issueLinks?: ReadonlyMap<string, readonly LinkedPullRequest[]>
   selectedItemId: string | null
   onSelect: (id: string, origin: HTMLButtonElement) => void
+  onFilterLabel: (name: string) => void
   onOpenLinkedPullRequest?: (link: LinkedPullRequest, origin: HTMLButtonElement) => Promise<void>
 }
 
-export function PinnedIssueCards({ items, issueLinks, selectedItemId, onSelect, onOpenLinkedPullRequest }: PinnedIssueCardsProps) {
+export function PinnedIssueCards({ items, issueLinks, selectedItemId, onSelect, onFilterLabel, onOpenLinkedPullRequest }: PinnedIssueCardsProps) {
   const titleId = useId()
   const scroller = useRef<HTMLUListElement>(null)
   const [edges, setEdges] = useState({
@@ -129,36 +130,39 @@ export function PinnedIssueCards({ items, issueLinks, selectedItemId, onSelect, 
           return (
             <li
               key={item.id}
-              className='relative min-w-0'
+              className='pack-pinned-issue-entry relative min-w-0'
             >
               <Button
-                className='pack-pinned-issue grid h-full w-full min-w-0 content-start items-start gap-1.5 rounded-md border border-border px-3 py-2.5 text-left'
+                className='pack-pinned-issue min-w-0 items-start rounded-md border border-border px-3 py-2.5 text-left'
                 data-issue-row=''
                 data-item-id={item.id}
                 aria-current={selectedItemId === item.id ? 'true' : undefined}
                 onClick={event => onSelect(item.id, event.currentTarget)}
               >
-                <span className='flex h-6 min-w-0 items-center gap-1.5 pr-6 text-[11px] text-muted-foreground'>
-                  <FeedStatus item={item} />
-                  <span className='truncate'>{item.repo}</span>
-                  <span className='shrink-0 font-mono'>#{item.number}</span>
-                </span>
-                <span
-                  className='line-clamp-2 min-w-0 text-[13px] leading-snug font-medium wrap-anywhere'
-                  title={item.title}
-                >{item.title}</span>
-                {item.labels.length > 0 && (
-                  <span className='flex min-w-0 gap-1 overflow-hidden whitespace-nowrap'>
-                    {item.labels.slice(0, 2).map(label => (
-                      <LabelBadge
-                        key={label.name}
-                        label={label}
-                        truncate
-                      />
-                    ))}
+                <span className='grid min-w-0 gap-1.5'>
+                  <span className='flex h-6 min-w-0 items-center gap-1.5 pr-6 text-[11px] text-muted-foreground'>
+                    <FeedStatus item={item} />
+                    <span className='truncate'>{item.repo}</span>
+                    <span className='shrink-0 font-mono'>#{item.number}</span>
                   </span>
-                )}
+                  <span
+                    className='line-clamp-2 min-w-0 text-[13px] leading-snug font-medium wrap-anywhere'
+                    title={item.title}
+                  >{item.title}</span>
+                </span>
               </Button>
+              {item.labels.length > 0 && (
+                <div className='pack-pinned-labels pointer-events-none relative flex min-w-0 items-start gap-1 overflow-hidden whitespace-nowrap'>
+                  {item.labels.slice(0, 2).map(label => (
+                    <LabelBadge
+                      key={label.name}
+                      label={label}
+                      onFilter={onFilterLabel}
+                      truncate
+                    />
+                  ))}
+                </div>
+              )}
               {links?.length && onOpenLinkedPullRequest
                 ? (
                   <div className='absolute top-2 right-2'>

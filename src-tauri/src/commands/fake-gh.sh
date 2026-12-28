@@ -1,4 +1,12 @@
 #!/bin/sh
+discussion_reaction_count() {
+    if [ -f "$PATH/discussion-reaction-count" ]; then
+        /bin/cat "$PATH/discussion-reaction-count"
+    else
+        printf '%s' "$1"
+    fi
+}
+
 if [ "$1" = "--version" ]; then
     echo 'gh version 2.0.0'
     exit
@@ -85,7 +93,7 @@ case "$endpoint" in
                     branches='null'
                     errors=',"errors":[{"path":["repository","p1","head"]}]'
                 fi
-                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":5,"closingIssuesReferences":%s},"p1":%s}}%s}\n' "$id" "$closing" "$branches" "$errors"
+                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":5,"closingIssuesReferences":%s},"p1":%s,"p2":{"number":5,"reactionGroups":[{"content":"ROCKET","reactors":{"totalCount":2}}]}}}%s}\n' "$id" "$closing" "$branches" "$errors"
                 [ -z "$errors" ]
                 exit
                 ;;
@@ -99,7 +107,7 @@ case "$endpoint" in
                 if [ -f "$PATH/no-project-access" ]; then
                     projects='null'
                     milestone='{"title":"Later","url":"https://github.com/acme/demo/milestone/2","state":"OPEN","dueOn":null}'
-                    errors=',"errors":[{"path":["repository","p7","projectItems"],"type":"FORBIDDEN"}]'
+                    errors=',"errors":[{"path":["repository","p8","projectItems"],"type":"FORBIDDEN"}]'
                 elif [ -f "$PATH/no-mentions-access" ]; then
                     mentions='null'
                     errors=',"errors":[{"path":["repository","p6","timelineItems"],"type":"FORBIDDEN"}]'
@@ -107,7 +115,7 @@ case "$endpoint" in
                     mentions="$empty"
                 fi
                 parent='{"number":25,"title":"Parent","state":"OPEN","updatedAt":"2026-03-07T10:00:00Z","repository":{"nameWithOwner":"acme/other","isPrivate":true}}'
-                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":3,"closedByPullRequestsReferences":%s},"p1":{"number":3,"milestone":%s},"p2":{"number":3,"parent":%s},"p3":{"number":3,"subIssues":%s},"p4":{"number":3,"blocking":%s},"p5":{"number":3,"blockedBy":%s},"p6":{"number":3,"timelineItems":%s},"p7":{"number":3,"projectItems":%s}}}%s}\n' "$id" "$linked" "$milestone" "$parent" "$empty" "$empty" "$empty" "$mentions" "$projects" "$errors"
+                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":3,"closedByPullRequestsReferences":%s},"p1":{"number":3,"milestone":%s},"p2":{"number":3,"parent":%s},"p3":{"number":3,"subIssues":%s},"p4":{"number":3,"blocking":%s},"p5":{"number":3,"blockedBy":%s},"p6":{"number":3,"timelineItems":%s},"p7":{"number":3,"reactionGroups":[{"content":"THUMBS_UP","reactors":{"totalCount":1}}]},"p8":{"number":3,"projectItems":%s}}}%s}\n' "$id" "$linked" "$milestone" "$parent" "$empty" "$empty" "$empty" "$mentions" "$projects" "$errors"
                 if [ -n "$errors" ]; then
                     exit 1
                 fi
@@ -236,7 +244,7 @@ case "$endpoint" in
             body='Old conversation comment'
             updated='2026-02-28T10:00:00Z'
         fi
-        printf '[{"id":31,"issue_url":"https://api.github.com/repos/acme/demo/issues/5","html_url":"https://github.com/acme/demo/pull/5#issuecomment-31","body":"%s","created_at":"2026-02-28T09:00:00Z","updated_at":"%s"}]\n' "$body" "$updated"
+        printf '[{"id":31,"issue_url":"https://api.github.com/repos/acme/demo/issues/5","html_url":"https://github.com/acme/demo/pull/5#issuecomment-31","body":"%s","created_at":"2026-02-28T09:00:00Z","updated_at":"%s","reactions":{"+1":%s,"-1":0}}]\n' "$body" "$updated" "$(discussion_reaction_count 1)"
         ;;
     repos/acme/demo/pulls/5/reviews\?*)
         echo "$endpoint" >> "$PATH/discussion-reviews"
@@ -252,7 +260,7 @@ case "$endpoint" in
             echo 'gh: upstream error (HTTP 500)' >&2
             exit 1
         fi
-        echo '[{"id":31,"body":"Inline feedback","path":"src/main.rs","line":2,"pull_request_review_id":31,"created_at":"2026-03-01T08:00:00Z","updated_at":"2026-03-01T08:10:00Z","html_url":"https://github.com/acme/demo/pull/5#discussion_r31","pull_request_url":"https://api.github.com/repos/acme/demo/pulls/5"}]'
+        printf '[{"id":31,"body":"Inline feedback","path":"src/main.rs","line":2,"pull_request_review_id":31,"created_at":"2026-03-01T08:00:00Z","updated_at":"2026-03-01T08:10:00Z","html_url":"https://github.com/acme/demo/pull/5#discussion_r31","pull_request_url":"https://api.github.com/repos/acme/demo/pulls/5","reactions":{"heart":%s}}]\n' "$(discussion_reaction_count 2)"
         ;;
     repos/acme/demo/issues/3/comments)
         input=$(/bin/cat)

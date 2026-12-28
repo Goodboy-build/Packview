@@ -80,6 +80,8 @@ fn issue_batch_membership_uses_cached_issue_keys() {
 fn workspace_lifecycle_with_fake_cli() {
     use std::{env, fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
 
+    use crate::models::{CommentReaction, CommentReactionKind};
+
     // Isolate PATH for the fixture in a child test process so parallel tests keep their own environment.
     let Some(directory) = env::var_os("PACKVIEW_TEST_WORKSPACE") else {
         let temporary = tempfile::tempdir().unwrap();
@@ -524,8 +526,24 @@ fn workspace_lifecycle_with_fake_cli() {
     assert_eq!(discussion.comments.len(), 1);
     assert_eq!(discussion.comments[0].issue_number, 5);
     assert_eq!(discussion.comments[0].body, "Latest conversation comment");
+    let thumbs_up = CommentReaction {
+        kind: CommentReactionKind::ThumbsUp,
+        count: 1,
+    };
+    assert_eq!(
+        discussion.comments[0].reactions.as_deref(),
+        Some(std::slice::from_ref(&thumbs_up))
+    );
     assert_eq!(discussion.reviews[0].id, "review:31");
     assert_eq!(discussion.reviews[1].id, "review-comment:31");
+    let heart = CommentReaction {
+        kind: CommentReactionKind::Heart,
+        count: 2,
+    };
+    assert_eq!(
+        discussion.reviews[1].reactions.as_deref(),
+        Some(std::slice::from_ref(&heart))
+    );
 
     fs::write(directory.join("discussion-older"), "").unwrap();
     fs::write(directory.join("discussion-review-changed"), "").unwrap();
@@ -543,6 +561,11 @@ fn workspace_lifecycle_with_fake_cli() {
     assert!(cold.discussion_reviews(&repo, 3).unwrap().is_empty());
     assert_eq!(cached_reviews[0].body, "Updated submitted review");
     assert_eq!(cached_reviews[1].body, "Inline feedback");
+    assert!(cached_reviews[0].reactions.is_none());
+    assert_eq!(
+        cached_reviews[1].reactions.as_deref(),
+        Some(std::slice::from_ref(&heart))
+    );
     let late = cold
         .save_discussion(
             &repo,
@@ -572,7 +595,46 @@ fn workspace_lifecycle_with_fake_cli() {
         .comments
         .iter()
         .any(|comment| comment.issue_number == 5 && comment.body == "Latest conversation comment"));
+    let cached_comments = cold.discussion_comments(&repo, 5, &[31]).unwrap();
+    assert_eq!(
+        cached_comments[0].reactions.as_deref(),
+        Some(std::slice::from_ref(&thumbs_up))
+    );
     fs::remove_file(directory.join("discussion-comments-fail")).unwrap();
+    fs::remove_file(directory.join("discussion-older")).unwrap();
+    fs::remove_file(directory.join("discussion-line-fail")).unwrap();
+
+    for count in [3, 0] {
+        fs::write(
+            directory.join("discussion-reaction-count"),
+            count.to_string(),
+        )
+        .unwrap();
+        let updated = refresh_discussion(&reopened, "acme/demo", 5, vec![31]).unwrap();
+        assert!(updated.errors.is_empty());
+        assert_eq!(
+            updated.comments[0].updated_at,
+            discussion.comments[0].updated_at
+        );
+        assert_eq!(
+            updated.reviews[1].updated_at,
+            discussion.reviews[1].updated_at
+        );
+        let expected = |kind| (count > 0).then(|| vec![CommentReaction { kind, count }]);
+        let expected_comment = expected(CommentReactionKind::ThumbsUp);
+        let expected_inline = expected(CommentReactionKind::Heart);
+        assert_eq!(updated.comments[0].reactions, expected_comment);
+        assert_eq!(updated.reviews[1].reactions, expected_inline);
+        assert_eq!(
+            cold.discussion_comments(&repo, 5, &[31]).unwrap()[0].reactions,
+            expected_comment
+        );
+        assert_eq!(
+            cold.discussion_reviews(&repo, 5).unwrap()[1].reactions,
+            expected_inline
+        );
+    }
+
     let baseline = cold.discussion_comments(&repo, 5, &[31]).unwrap();
     let mut concurrently_updated = baseline[0].clone();
     concurrently_updated.body = "Updated during refresh".into();
@@ -603,9 +665,9 @@ fn workspace_lifecycle_with_fake_cli() {
     let workspace = cold.load_workspace().unwrap();
     let comments = &workspace.repositories[0].comments;
     assert!(!comments.iter().any(|entry| entry.id == 31));
-    assert!(comments
-        .iter()
-        .any(|entry| entry.id == comment.id && entry.issue_number == 3));
+    assert!(comments.iter().any(|entry| entry.id == comment.id
+        && entry.issue_number == 3
+        && entry.reactions.is_none()));
     let after_discussion = reopened.cache_for_sync("acme/demo").unwrap().sync;
     assert_eq!(
         after_discussion.comments.last_started_at,
@@ -682,6 +744,13 @@ fn workspace_lifecycle_with_fake_cli() {
     let branches = development.branches.as_ref().unwrap();
     assert_eq!(branches.head, "fix/service");
     assert_eq!(branches.base, "main");
+    assert_eq!(
+        development.reactions,
+        Some(vec![CommentReaction {
+            kind: CommentReactionKind::Rocket,
+            count: 2,
+        }])
+    );
     let links = development.issues.as_ref().unwrap();
     assert_eq!(links[0].number, 27);
     assert_eq!(links[0].repository, "acme/service");
@@ -765,7 +834,9 @@ fn verify_issue_metadata(
     directory: &std::path::Path,
     request_count: impl Fn(&str) -> usize,
 ) {
-    use crate::models::{IssueDetailSection, IssueMentionKind};
+    use crate::models::{
+        CommentReaction, CommentReactionKind, IssueDetailSection, IssueMentionKind,
+    };
     use std::fs;
 
     let full_name = "acme/demo";
@@ -790,6 +861,13 @@ fn verify_issue_metadata(
     let details = refresh_issue_relationships(store, full_name, 3).unwrap();
     assert!(details.checked_at.is_some());
     assert!(details.unavailable.is_empty());
+    assert_eq!(
+        details.reactions,
+        Some(vec![CommentReaction {
+            kind: CommentReactionKind::ThumbsUp,
+            count: 1,
+        }])
+    );
     assert_eq!(details.milestone.as_ref().unwrap().title, "Next");
     assert_eq!(
         details.projects.as_ref().unwrap()[0].status.as_deref(),
@@ -840,6 +918,7 @@ fn verify_issue_metadata(
     assert_eq!(request_count("issue-details-requests"), requests);
     fs::remove_file(directory.join("details-offline")).unwrap();
     assert_eq!(cached.mentioned_in, details.mentioned_in);
+    assert_eq!(cached.reactions, details.reactions);
 
     fs::write(directory.join("no-mentions-access"), "").unwrap();
     let partial = refresh_issue_relationships(&reopened, full_name, 3).unwrap();
