@@ -1,0 +1,30 @@
+docs/usage.md
+  s_48166a22832fa1::t_53140577c763a3 51
+package.json
+  s_48166a22832fa1::t_44ecfcac64087f 27
+src/features/detail/__tests__/markdown-disclosures.test.ts
+  s_48166a22832fa1::t_c2781986edb833 52-59,61-109,147-148,169
+  s_48166a22832fa1::t_8bb5c9e447735f 15-23,25-51
+  s_48166a22832fa1::t_5ad51e77ca650f 24,60
+src/features/detail/markdown-disclosures.ts
+  s_48166a22832fa1::t_d0a60716e394b4 307-308,313,331-332
+  s_48166a22832fa1::t_015c37f6a01477 1-2,29,43-47,273-306,309-312,314-330,333-357,394-399
+pnpm-lock.yaml
+  s_48166a22832fa1::t_e1e56daf1ed7e5 190-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "37a19fc50442984a0ed29efa7a32b91ad78009c3b5a01bf13ccd24ca2bfa1f5f",
+  "prompts": {},
+  "sessions": {
+    "s_48166a22832fa1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bbce-5996-73e2-9403-ff18b29f6f5b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
