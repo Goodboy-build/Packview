@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { GitMerge } from 'lucide-react'
 
-import type { PullMergeMethod, PullMergeOptions, PullMergeRequest } from '@/lib/bindings'
+import type { PullMergeMethod, PullMergeOptions, PullMergeRequest, PullRequestCheckState } from '@/lib/bindings'
 
 import { Button } from '@/components/ui/button'
 import { errorMessage, workspaceClient } from '@/lib/workspace-client'
@@ -21,11 +21,19 @@ interface PullMergeButtonProps {
   fullName: string
   repositoryId: number
   number: number
-  available: boolean
+  checks?: PullRequestCheckState
   onMerge: (fullName: string, number: number, request: PullMergeRequest) => Promise<void>
 }
 
-export function PullMergeButton({ fullName, repositoryId, number, available, onMerge }: PullMergeButtonProps) {
+export function mergeBlockedReason(options: PullMergeOptions, checks?: PullRequestCheckState) {
+  if (checks?.jobs.length && checks.headSha !== options.headSha) {
+    return 'The displayed CI checks do not match the latest commit. Cancel, sync the repository, and review the updated checks before merging.'
+  }
+
+  return options.blockedReason
+}
+
+export function PullMergeButton({ fullName, repositoryId, number, checks, onMerge }: PullMergeButtonProps) {
   const [open, setOpen] = useState(false)
   const [review, setReview] = useState<MergeReview>({ status: 'loading' })
   const [merging, setMerging] = useState(false)
@@ -33,7 +41,7 @@ export function PullMergeButton({ fullName, repositoryId, number, available, onM
   const requestId = useRef(0)
   const cancel = useRef<HTMLButtonElement>(null)
   const methodId = useId()
-  const canMerge = available && review.status === 'ready' && !review.options.blockedReason && review.method !== null
+  const blocked = review.status === 'ready' ? mergeBlockedReason(review.options, checks) : null
 
   async function checkMergeStatus() {
     const id = ++requestId.current
@@ -75,7 +83,7 @@ export function PullMergeButton({ fullName, repositoryId, number, available, onM
   }
 
   async function confirm() {
-    if (sending.current || !canMerge || review.status !== 'ready' || review.method === null) {
+    if (sending.current || blocked || review.status !== 'ready' || review.method === null) {
       return
     }
 
@@ -102,25 +110,19 @@ export function PullMergeButton({ fullName, repositoryId, number, available, onM
     }
   }
 
-  if (!available && !open) {
-    return null
-  }
-
-  const blocked = review.status === 'ready' ? review.options.blockedReason : null
-
   return (
     <Dialog.Root
       open={open}
       onOpenChange={changeOpen}
       disablePointerDismissal={merging}
     >
-      {available && <Dialog.Trigger
+      <Dialog.Trigger
         render={<Button variant='ghost' />}
         className='pack-feed-control h-7 gap-1 rounded px-2 text-xs text-(--live) [&>svg]:size-3.5'
       >
         <GitMerge aria-hidden='true' />
         Merge…
-      </Dialog.Trigger>}
+      </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className='fixed inset-0 z-50 bg-black/60' />
         <Dialog.Popup
@@ -183,7 +185,7 @@ export function PullMergeButton({ fullName, repositoryId, number, available, onM
             {review.status === 'ready' && !blocked && (
               <Button
                 variant='gold'
-                disabled={!canMerge || merging}
+                disabled={review.method === null || merging}
                 onClick={() => void confirm()}
               >
                 {merging ? 'Merging…' : 'Confirm merge'}

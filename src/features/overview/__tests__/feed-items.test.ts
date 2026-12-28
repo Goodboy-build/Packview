@@ -449,14 +449,20 @@ describe('activity feed', () => {
         ...common,
         number: 44,
         assignees: ['other-user']
+      }, {
+        ...assigned,
+        number: 45
       }]
     }])
 
     const authored = filterFeedByAuthor(items, 'octocat')
     const labeled = filterFeedByLabel(authored, 'BUG')
     const myWork = filterPersonalFeed(labeled, 'my-work', 'hubot')
-    const { open, closed } = splitFeedStates(searchFeed(myWork, 'Retry', 'issue', 'all'))
-    expect(open.map(item => item.number)).toEqual([12])
+    const matches = searchFeed(myWork, 'Retry', 'issue', 'all')
+    const { open, closed } = splitFeedStates(matches)
+    expect(countFeedItems(matches, 'issue', 'open').issue).toBe(2)
+    expect(countFeedItems(matches, 'issue', 'closed').issue).toBe(1)
+    expect(open.map(item => item.number)).toEqual([12, 45])
     expect(open[0].pinned).toBe(true)
     expect(closed.map(item => item.number)).toEqual([40])
   })
