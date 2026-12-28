@@ -12,7 +12,7 @@ describe('GitHub HTML attachment images', () => {
     const html = render(`<img width="598" height="885" alt="image" src="${attachment}" />`)
 
     expect(html).toContain('class="pack-attachment"')
-    expect(html).toContain(`title="${attachment}">Open attachment</button>`)
+    expect(html).toContain(`aria-label="Open attachment" title="${attachment}"><svg`)
     expect(html).not.toMatch(/<img|src=|width="598"|height="885"/)
   })
 
