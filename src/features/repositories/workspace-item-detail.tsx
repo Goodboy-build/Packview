@@ -96,12 +96,13 @@ export function WorkspaceItemDetail({
         comments={loadingDiscussionMarkers ? [] : comments}
         reviews={loadingDiscussionMarkers ? undefined : pullDiscussion?.reviews}
         discussionMarkers={discussionMarkers}
-        mergeAction={isPull && item.number !== null && snapshot && workspace.cliVersion && (
+        mergeAction={isPull && item.state === 'open' && item.number !== null && snapshot && workspace.cliVersion && (
           <PullMergeButton
+            key={snapshot.repository.id}
             fullName={item.repo}
             repositoryId={snapshot.repository.id}
             number={item.number}
-            available={item.state === 'open'}
+            checks={item.checks}
             onMerge={workspace.mergePullRequest}
           />
         )}

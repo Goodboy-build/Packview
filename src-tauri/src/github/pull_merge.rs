@@ -90,14 +90,27 @@ pub(crate) fn merge(
 
     // A disconnected request can still succeed on GitHub. Verify the result without retrying the mutation.
     result.or_else(|error| {
-        read_current(&cli, repository, number)
-            .ok()
-            .filter(|latest| {
-                latest.pull_id == current.pull_id && latest.options.head_sha == request.head_sha
-            })
-            .and_then(|latest| latest.merged)
-            .ok_or(error)
+        verify_merge(
+            read_current(&cli, repository, number),
+            &current.pull_id,
+            &request.head_sha,
+            error,
+        )
     })
+}
+
+fn verify_merge(
+    latest: Result<CurrentMerge, String>,
+    pull_id: &str,
+    head_sha: &str,
+    mutation_error: String,
+) -> Result<PullMergeResult, String> {
+    match latest {
+        Ok(current) if current.pull_id == pull_id && current.options.head_sha == head_sha => {
+            current.merged.ok_or(mutation_error)
+        }
+        _ => Err("Packview could not confirm whether the merge succeeded. Check the pull request on GitHub before trying again.".into()),
+    }
 }
 
 fn merge_cli() -> Result<Cli, String> {
