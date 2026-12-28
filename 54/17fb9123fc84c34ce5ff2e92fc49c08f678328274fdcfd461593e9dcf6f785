@@ -1,0 +1,37 @@
+src/features/overview/feed-items.ts
+  s_48166a22832fa1::t_e62b2bf1701266 165-197,245-256
+  s_48166a22832fa1::t_c48fe17ee714a9 257
+src/features/overview/overview.tsx
+  s_48166a22832fa1::t_6048aecaa0a8c8 530
+  s_48166a22832fa1::t_9ca37a2a92075a 20,24-25,92,115-116,130-131,142,150,152-154,156-158,161-162,173,220-222,240,243-244,251,321-324,326,415,498,501,505-529,531-532,534-537,540-541,543-549
+  s_48166a22832fa1::t_1bf266b70548fd 23,241-242,249,257,306,312,353-363,497,533,542,552
+src/features/overview/overview.css
+  s_48166a22832fa1::t_9ca37a2a92075a 16-17,71-79
+  s_48166a22832fa1::t_593d334e59ee63 80
+src/features/overview/__tests__/feed-items.test.ts
+  s_48166a22832fa1::t_9f77c101a85473 5-8,247-293,416-461
+docs/usage.md
+  s_48166a22832fa1::t_7efdae060a1e0b 23,25,27
+  s_48166a22832fa1::t_9f77c101a85473 28-31
+src/features/overview/feed-filter-menu.tsx
+  s_48166a22832fa1::t_1ec22125833e19 2-3
+  s_48166a22832fa1::t_e62b2bf1701266 1,4-6,9-13,20-23,45,51-54,56,58-59,61-69,76-79
+  s_48166a22832fa1::t_1bf266b70548fd 7-8,14-19,24-44,46-50,57,60,70-75
+  s_48166a22832fa1::t_6048aecaa0a8c8 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5417fb9123fc84c34ce5ff2e92fc49c08f678328274fdcfd461593e9dcf6f785",
+  "prompts": {},
+  "sessions": {
+    "s_48166a22832fa1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bbce-5996-73e2-9403-ff18b29f6f5b",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
