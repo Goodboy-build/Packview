@@ -1,0 +1,19 @@
+src/features/overview/__tests__/feed-items.test.ts
+  s_48166a22832fa1::t_30dc2697c2e828 452-454,461-465
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a7ce0db39021b5bb5eb734f78c1d635951b502c2ab0a050ef8b1aa8d7c80b0a",
+  "prompts": {},
+  "sessions": {
+    "s_48166a22832fa1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bbce-5996-73e2-9403-ff18b29f6f5b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
