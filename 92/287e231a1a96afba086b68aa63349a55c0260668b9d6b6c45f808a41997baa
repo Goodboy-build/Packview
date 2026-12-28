@@ -1,0 +1,32 @@
+src-tauri/src/commands/pull_merge.rs
+  s_48166a22832fa1::t_31b4b6b7b76aa8 38-57,98-121
+src/features/detail/__tests__/pull-merge-button.test.ts
+  s_48166a22832fa1::t_9f2b06ed1ecf6c 1-58
+src/features/repositories/workspace-item-detail.tsx
+  s_48166a22832fa1::t_7b17265b9f27b1 99,101,105
+src/features/detail/pull-merge-button.tsx
+  s_48166a22832fa1::t_7b17265b9f27b1 5,24,28-36,44,86,119,125,188
+src-tauri/src/github/pull_merge.rs
+  s_48166a22832fa1::t_31b4b6b7b76aa8 93-98,102-113
+  s_48166a22832fa1::t_b23c961de7683e 114-115
+src-tauri/src/github/pull_merge/tests.rs
+  s_48166a22832fa1::t_9f2b06ed1ecf6c 93-118
+docs/usage.md
+  s_48166a22832fa1::t_528b0a1d1aaead 29,39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "92287e231a1a96afba086b68aa63349a55c0260668b9d6b6c45f808a41997baa",
+  "prompts": {},
+  "sessions": {
+    "s_48166a22832fa1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bbce-5996-73e2-9403-ff18b29f6f5b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
