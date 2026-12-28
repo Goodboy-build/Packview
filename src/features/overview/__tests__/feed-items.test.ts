@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import type { RepositorySnapshot } from '@/lib/bindings'
 
-import { collectFeedItems, countFeedItems, defaultFeedState, filterFeedByLabel, filterPersonalFeed, searchFeed } from '../feed-items'
+import {
+  collectFeedFilterOptions, collectFeedItems, countFeedItems, defaultFeedState, filterFeedByAuthor, filterFeedByLabel, filterPersonalFeed,
+  searchFeed, splitFeedStates
+} from '../feed-items'
 import { sameActivity } from '../use-activity-items'
 
 const status = {
@@ -241,6 +244,53 @@ describe('activity feed', () => {
     expect(filterFeedByLabel(items, null)).toBe(items)
   })
 
+  it('uses case-insensitive author and label choices from both states of the selected type', () => {
+    const items = collectFeedItems([{
+      ...snapshot,
+      issues: [common, {
+        ...common,
+        number: 44,
+        state: 'CLOSED',
+        author: 'OctoCat',
+        labels: [{
+          name: 'BUG',
+          color: null
+        }, {
+          name: 'documentation',
+          color: null
+        }]
+      }, {
+        ...common,
+        number: 45,
+        author: 'octocat-bot'
+      }, {
+        ...common,
+        number: 46,
+        author: null
+      }],
+      pullRequests: [{
+        ...snapshot.pullRequests[0],
+        author: 'pull-bot',
+        labels: []
+      }],
+      releases: [{
+        ...snapshot.releases[0],
+        author: 'octocat'
+      }]
+    }])
+
+    const options = collectFeedFilterOptions(items, 'issue')
+    expect(options.authors.map(author => author.toLowerCase())).toEqual(['octocat', 'octocat-bot'])
+    expect(options.labels.map(label => label.toLowerCase())).toEqual(['bug', 'documentation'])
+    expect(collectFeedFilterOptions(items, 'pull')).toEqual({
+      authors: ['pull-bot'],
+      labels: []
+    })
+
+    expect(filterFeedByAuthor(items, 'OCTOCAT').map(item => item.number)).toEqual([12, 44])
+    expect(filterFeedByAuthor(items, null)).toBe(items)
+  })
+
   it('finds cached advisory text and metadata together', () => {
     const items = collectFeedItems([snapshot])
     expect(searchFeed(items, 'npm label apps/demo/package.json 2.0.0', 'all', 'all').map(item => item.kind))
@@ -363,6 +413,58 @@ describe('activity feed', () => {
     expect(searchFeed(items, '', 'issue', 'closed')).toHaveLength(0)
     expect(searchFeed(items, '', 'pull', 'open').map(item => item.state)).toEqual(['draft'])
     expect(searchFeed(items, '', 'pull', 'closed').map(item => item.state)).toEqual(['merged'])
+
+    const pulls = splitFeedStates(searchFeed(items, '', 'pull', 'all'))
+    expect(pulls.open.map(item => item.state)).toEqual(['draft'])
+    expect(pulls.closed.map(item => item.state)).toEqual(['merged'])
+  })
+
+  it('counts pins alongside regular matches by state after applying the other filters', () => {
+    const assigned = {
+      ...common,
+      assignees: ['hubot']
+    }
+
+    const items = collectFeedItems([{
+      ...snapshot,
+      pinnedIssueNumbers: [12],
+      issues: [assigned, {
+        ...assigned,
+        number: 40,
+        author: 'OCTOCAT',
+        state: 'CLOSED'
+      }, {
+        ...assigned,
+        number: 41,
+        author: 'other-user'
+      }, {
+        ...assigned,
+        number: 42,
+        labels: []
+      }, {
+        ...assigned,
+        number: 43,
+        title: 'Update the framework'
+      }, {
+        ...common,
+        number: 44,
+        assignees: ['other-user']
+      }, {
+        ...assigned,
+        number: 45
+      }]
+    }])
+
+    const authored = filterFeedByAuthor(items, 'octocat')
+    const labeled = filterFeedByLabel(authored, 'BUG')
+    const myWork = filterPersonalFeed(labeled, 'my-work', 'hubot')
+    const matches = searchFeed(myWork, 'Retry', 'issue', 'all')
+    const { open, closed } = splitFeedStates(matches)
+    expect(countFeedItems(matches, 'issue', 'open').issue).toBe(2)
+    expect(countFeedItems(matches, 'issue', 'closed').issue).toBe(1)
+    expect(open.map(item => item.number)).toEqual([12, 45])
+    expect(open[0].pinned).toBe(true)
+    expect(closed.map(item => item.number)).toEqual([40])
   })
 })
 

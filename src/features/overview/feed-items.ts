@@ -162,6 +162,39 @@ export function collectFeedItems(snapshots: readonly RepositorySnapshot[]): Feed
 
 export type PersonalFeedMode = 'all' | 'my-work'
 
+export function collectFeedFilterOptions(items: readonly FeedItem[], kind: 'issue' | 'pull') {
+  const authors = new Map<string, string>()
+  const labels = new Map<string, string>()
+
+  for (const item of items) {
+    if (item.kind !== kind) {
+      continue
+    }
+
+    if (item.author) {
+      authors.set(item.author.toLowerCase(), item.author)
+    }
+
+    for (const { name } of item.labels) {
+      labels.set(name.toLowerCase(), name)
+    }
+  }
+
+  return {
+    authors: [...authors.values()].sort((a, b) => a.localeCompare(b)),
+    labels: [...labels.values()].sort((a, b) => a.localeCompare(b))
+  }
+}
+
+export function filterFeedByAuthor(items: readonly FeedItem[], login: string | null) {
+  if (login === null) {
+    return items
+  }
+
+  const normalized = login.toLowerCase()
+  return items.filter(item => (item.kind === 'issue' || item.kind === 'pull') && item.author?.toLowerCase() === normalized)
+}
+
 export function filterFeedByLabel(items: readonly FeedItem[], name: string | null) {
   if (name === null) {
     return items
@@ -207,6 +240,19 @@ function matchesFeedState(item: FeedItem, state: FeedState) {
 
   const isOpen = item.state === 'open' || (item.kind === 'pull' && item.state === 'draft')
   return isOpen === (state === 'open')
+}
+
+export function splitFeedStates(items: readonly FeedItem[]) {
+  const open: FeedItem[] = []
+  const closed: FeedItem[] = []
+  for (const item of items) {
+    (matchesFeedState(item, 'open') ? open : closed).push(item)
+  }
+
+  return {
+    open,
+    closed
+  }
 }
 
 export function countFeedItems(items: readonly FeedItem[], kind: FeedKind | 'all', state: FeedState) {

@@ -17,10 +17,12 @@ import { LabelBadge } from '@/features/detail/label-badge'
 import { samePullCheckVersion, type VisiblePullCheck } from '@/features/repositories/visible-pull-checks'
 
 import { dashboardAlertStatus, type ScopedAlertStatus } from './dashboard-alert-status'
+import { FeedFilterMenu } from './feed-filter-menu'
 import { formatFeedDate } from './feed-format'
 import {
-  countFeedItems, defaultFeedState, type FeedItem, type FeedKind, type FeedState, filterFeedByLabel, filterPersonalFeed,
-  hasIncompletePersonalActivity, kindNames, type PersonalFeedMode, searchFeed, splitPinnedIssues
+  collectFeedFilterOptions, countFeedItems, type FeedItem, type FeedKind, type FeedState, filterFeedByAuthor,
+  filterFeedByLabel, filterPersonalFeed, hasIncompletePersonalActivity, kindNames, type PersonalFeedMode, searchFeed, splitFeedStates,
+  splitPinnedIssues
 } from './feed-items'
 import { FeedStatus } from './feed-status'
 import { IssueLinkedPulls } from './issue-linked-pulls'
@@ -82,16 +84,12 @@ const categories = [
 
 const states = [
   {
-    id: 'all',
-    label: 'Any state'
-  },
-  {
     id: 'open',
     label: 'Open'
   },
   {
     id: 'closed',
-    label: 'Closed & merged'
+    label: 'Closed'
   }
 ] as const
 
@@ -114,7 +112,8 @@ export function Overview({
   const deferredQuery = useDeferredValue(query)
   const [personalMode, setPersonalMode] = useState<PersonalFeedMode>('all')
   const [kind, setKind] = useState<FeedKind | 'all'>('all')
-  const [state, setState] = useState<FeedState>('all')
+  const [state, setState] = useState<Exclude<FeedState, 'all'>>('open')
+  const [authorFilter, setAuthorFilter] = useState<string | null>(null)
   const [page, setPage] = useState(0)
   const [previousLabelFilter, setPreviousLabelFilter] = useState(labelFilter)
   const search = useRef<HTMLInputElement>(null)
@@ -128,7 +127,8 @@ export function Overview({
     setPreviousDashboardSelection(dashboardSelection)
     if (isGlobalDashboard) {
       setKind('all')
-      setState('all')
+      setState('open')
+      setAuthorFilter(null)
       setQuery('')
       setPage(0)
     }
@@ -139,7 +139,7 @@ export function Overview({
     setPage(0)
     if (labelFilter && !supportsLabelFilter(kind)) {
       setKind('all')
-      setState('all')
+      setState('open')
     }
   }
 
@@ -147,18 +147,19 @@ export function Overview({
   const stateFilter = hasStateFilter ? state : 'all'
   const labelName = labelFilter?.name ?? null
 
+  const filterOptions = useMemo(() => hasStateFilter ? collectFeedFilterOptions(items, kind) : null, [hasStateFilter, items, kind])
   const labeledItems = useMemo(() => filterFeedByLabel(items, labelName), [items, labelName])
-  const personalItems = useMemo(() => filterPersonalFeed(labeledItems, personalMode, currentLogin),
-    [labeledItems, personalMode, currentLogin])
+  const authoredItems = useMemo(() => filterFeedByAuthor(labeledItems, authorFilter), [labeledItems, authorFilter])
+  const personalItems = useMemo(() => filterPersonalFeed(authoredItems, personalMode, currentLogin),
+    [authoredItems, personalMode, currentLogin])
 
-  const filtered = useMemo(
-    () => searchFeed(personalItems, deferredQuery, kind, stateFilter),
-    [personalItems, deferredQuery, kind, stateFilter]
-  )
+  const matchingItems = useMemo(() => searchFeed(personalItems, deferredQuery, kind, 'all'), [personalItems, deferredQuery, kind])
+  const stateItems = useMemo(() => hasStateFilter ? splitFeedStates(matchingItems) : null, [hasStateFilter, matchingItems])
+  const filtered = stateItems ? stateItems[state] : matchingItems
 
   const incompletePersonalActivity = useMemo(
-    () => personalMode === 'my-work' && Boolean(currentLogin) && hasIncompletePersonalActivity(labeledItems, deferredQuery, kind, stateFilter),
-    [currentLogin, deferredQuery, labeledItems, kind, personalMode, stateFilter]
+    () => personalMode === 'my-work' && Boolean(currentLogin) && hasIncompletePersonalActivity(authoredItems, deferredQuery, kind, stateFilter),
+    [currentLogin, deferredQuery, authoredItems, kind, personalMode, stateFilter]
   )
 
   const { pinned, regular } = useMemo(() => splitPinnedIssues(filtered), [filtered])
@@ -169,7 +170,7 @@ export function Overview({
   const showPins = currentPage === 0 && pinned.length > 0
   const alertStatus = dashboardAlertStatus(alertsStatus)
   const alertsDisabled = kind === 'alert' && alertStatus === 'disabled'
-  const hasActivityFilters = Boolean(query.trim()) || personalMode !== 'all' || labelFilter !== null
+  const hasActivityFilters = Boolean(query.trim()) || personalMode !== 'all' || labelFilter !== null || authorFilter !== null
   let noActivityMessage = hasActivityFilters ? 'No matching activity' : 'No activity in this view'
   if (incompletePersonalActivity) {
     noActivityMessage = 'Personal activity is incomplete'
@@ -216,8 +217,9 @@ export function Overview({
     Boolean(onVisibleIssueMetadata) && !allRepositoriesExcluded && !modalDetailOpen, onVisibleIssueMetadata)
 
 
-  let resultsTitle = `${regular.length.toLocaleString()} ${regular.length === 1 ? 'result' : 'results'}`
-  if (showPins && regular.length === 0) {
+  const resultCount = hasStateFilter ? filtered.length : regular.length
+  let resultsTitle = `${resultCount.toLocaleString()} ${resultCount === 1 ? 'result' : 'results'}`
+  if (!hasStateFilter && showPins && regular.length === 0) {
     resultsTitle = `${pinned.length.toLocaleString()} ${pinned.length === 1 ? 'pinned issue' : 'pinned issues'}`
   }
 
@@ -235,19 +237,24 @@ export function Overview({
 
   const counts = useMemo(() => {
     const filteredCounts = countFeedItems(personalItems, kind, stateFilter)
+    if (authorFilter !== null) {
+      const allTabItems = filterPersonalFeed(labeledItems, personalMode, currentLogin)
+      filteredCounts.all = countFeedItems(allTabItems, 'all', 'all').all
+    }
+
     if (personalItems === items) {
       return filteredCounts
     }
 
-    const allCounts = countFeedItems(items, kind, state)
+    const allCounts = countFeedItems(items, kind, stateFilter)
     for (const { id } of categories) {
-      if (!supportsPersonalFilter(id, personalMode) || (labelName !== null && !supportsLabelFilter(id))) {
+      if (!supportsPersonalFilter(id, personalMode) || ((authorFilter !== null || labelName !== null) && !supportsLabelFilter(id))) {
         filteredCounts[id] = allCounts[id]
       }
     }
 
     return filteredCounts
-  }, [items, kind, labelName, personalItems, personalMode, state, stateFilter])
+  }, [authorFilter, currentLogin, items, kind, labelName, labeledItems, personalItems, personalMode, stateFilter])
 
   useHotkeys('meta+f, ctrl+f', () => {
     if (!modalDetailOpen) {
@@ -296,13 +303,13 @@ export function Overview({
     focusLabelFilter()
   }, [labelFilter])
 
-  function navigateFromDashboard(nextKind: FeedKind, nextState = defaultFeedState(nextKind)) {
+  function navigateFromDashboard(nextKind: FeedKind, nextState?: FeedState) {
     focusCategory.current = nextKind
     setPersonalMode('all')
     selectCategory(nextKind, nextState)
   }
 
-  function selectCategory(nextKind: FeedKind | 'all', nextState = defaultFeedState(nextKind)) {
+  function selectCategory(nextKind: FeedKind | 'all', nextState?: FeedState) {
     if (!supportsPersonalFilter(nextKind, personalMode)) {
       setPersonalMode('all')
     }
@@ -311,8 +318,12 @@ export function Overview({
       onLabelFilterChange(null)
     }
 
+    if (nextKind !== 'issue' && nextKind !== 'pull') {
+      setAuthorFilter(null)
+    }
+
     setKind(nextKind)
-    setState(nextState)
+    setState(nextState === 'closed' ? 'closed' : 'open')
     changePage(0)
   }
 
@@ -338,6 +349,17 @@ export function Overview({
       </section>
     )
   }
+
+  const pinnedCards = showPins && (
+    <PinnedIssueCards
+      items={pinned}
+      issueLinks={issueLinks}
+      selectedItemId={selectedItemId}
+      onSelect={onSelect}
+      onFilterLabel={onLabelFilterChange}
+      onOpenLinkedPullRequest={onOpenLinkedPullRequest}
+    />
+  )
 
   return (
     <section
@@ -390,7 +412,7 @@ export function Overview({
             />
           )}
         </div>
-        {labelFilter && (
+        {labelFilter && !hasStateFilter && (
           <Button
             ref={labelFilterControl}
             className='pack-feed-control inline-flex h-7 w-fit max-w-full items-center gap-1.5 rounded-md border border-border px-2 text-xs font-medium'
@@ -472,45 +494,62 @@ export function Overview({
             onNavigate={navigateFromDashboard}
           />
         )}
-        {showPins && (
-          <PinnedIssueCards
-            items={pinned}
-            issueLinks={issueLinks}
-            selectedItemId={selectedItemId}
-            onSelect={onSelect}
-            onFilterLabel={onLabelFilterChange}
-            onOpenLinkedPullRequest={onOpenLinkedPullRequest}
-          />
-        )}
-        <div className='pack-feed-tools sticky top-0 z-[1] flex min-h-8 flex-wrap items-center justify-between gap-x-3 border-b border-border px-3 text-[11px] text-muted-foreground'>
+        {!hasStateFilter && pinnedCards}
+        <div className='pack-feed-tools sticky top-0 z-[1] flex min-h-8 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-border px-3 py-px text-[11px] text-muted-foreground'>
           <span
             role='status'
-            className='font-medium tabular-nums'
+            className={hasStateFilter ? 'sr-only' : 'font-medium tabular-nums'}
           >
             {resultsTitle}
           </span>
-          {hasStateFilter && (
-            <div
-              role='group'
-              aria-label='Item state'
-              className='flex gap-0.5'
-            >
-              {states.map(({ id, label }) => (
-                <Button
-                  key={id}
-                  className='pack-feed-control rounded px-2 py-0.5'
-                  aria-pressed={state === id}
-                  onClick={() => {
-                    setState(id)
+          {stateItems && filterOptions && (
+            <>
+              <div
+                role='group'
+                aria-label='Item state'
+                className='flex shrink-0 items-center gap-0.5'
+              >
+                {states.map(({ id, label }) => (
+                  <Button
+                    key={id}
+                    className='pack-feed-state inline-flex h-7 items-center gap-1 rounded px-1.5 text-xs'
+                    aria-pressed={state === id}
+                    onClick={() => {
+                      setState(id)
+                      changePage(0)
+                    }}
+                  >
+                    {label}
+                    <span className='rounded-full bg-foreground/10 px-1.5 text-[10px] leading-4 tabular-nums'>{stateItems[id].length.toLocaleString()}</span>
+                  </Button>
+                ))}
+              </div>
+              <div
+                role='group'
+                aria-label='Filter activity'
+                className='flex min-w-0 flex-[1_1_9.125rem] justify-end gap-0.5'
+              >
+                <FeedFilterMenu
+                  filter='Author'
+                  options={filterOptions.authors}
+                  value={authorFilter}
+                  onChange={login => {
+                    setAuthorFilter(login)
                     changePage(0)
                   }}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
+                />
+                <FeedFilterMenu
+                  filter='Label'
+                  options={filterOptions.labels}
+                  value={labelName}
+                  controlRef={labelFilterControl}
+                  onChange={onLabelFilterChange}
+                />
+              </div>
+            </>
           )}
         </div>
+        {hasStateFilter && pinnedCards}
         {kind === 'alert' && hasInaccessibleAlerts && (
           <p className='border-b border-border px-3 py-2 text-xs text-muted-foreground'>
             {alertAccessNote}

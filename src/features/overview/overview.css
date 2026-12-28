@@ -13,7 +13,8 @@
 
 .pack-feed-search:focus-visible,
 .pack-feed-row:focus-visible,
-.pack-feed-control:focus-visible {
+.pack-feed-control:focus-visible,
+.pack-feed-state:focus-visible {
   outline: 1px solid var(--primary);
   outline-offset: -1px;
 }
@@ -65,6 +66,16 @@
 .pack-feed-count {
   color: inherit;
   font-size: 0.65rem;
+}
+
+.pack-feed-state:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.pack-feed-state[aria-pressed='true'] {
+  color: var(--foreground);
+  font-weight: 600;
 }
 
 .pack-feed-status[data-tone='positive'] { color: #80d5be; }
