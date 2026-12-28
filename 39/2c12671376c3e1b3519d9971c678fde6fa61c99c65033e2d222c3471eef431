@@ -1,0 +1,29 @@
+src/features/detail/__tests__/markdown-html-images.test.ts
+  s_48166a22832fa1::t_1b866ba82c9929 15
+src/features/detail/markdown.tsx
+  s_48166a22832fa1::t_634c498e49ff20 85-89
+  s_48166a22832fa1::t_c982102ce50ead 45,56,68,90-102,121,147
+  s_48166a22832fa1::t_495be5360286e5 3
+src/features/detail/markdown.css
+  s_48166a22832fa1::t_f7fb25f01b3016 115-119,123-127,129,146-174
+src/features/detail/__tests__/attachment-markdown.test.ts
+  s_48166a22832fa1::t_1b866ba82c9929 14-16
+docs/usage.md
+  s_48166a22832fa1::t_66cb1767b17ad3 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "392c12671376c3e1b3519d9971c678fde6fa61c99c65033e2d222c3471eef431",
+  "prompts": {},
+  "sessions": {
+    "s_48166a22832fa1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bbce-5996-73e2-9403-ff18b29f6f5b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Tycho Bokdam <tycho@palmtreecoding.com>"
+    }
+  }
+}
