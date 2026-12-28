@@ -1,3 +1,5 @@
+import { parseEntities } from 'parse-entities'
+
 interface DetailsBlock {
   start: number
   end: number
@@ -24,7 +26,7 @@ interface MarkdownNode {
   children?: MarkdownNode[]
   value?: string
   alt?: string
-  data?: { hName: string, hProperties?: { open: boolean } }
+  data?: { hName: string, hProperties?: { open: boolean } | { href: string } }
   position?: {
     start: { offset?: number }
     end: { offset?: number }
@@ -37,6 +39,11 @@ const closingTag = /^<\/(details|summary)\s*>$/i
 const attribute = /([^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/g
 const codeToken = /^ {0,3}(?:(`{3,})(?!`)([^`\r\n]*)|(~{3,})(?!~)([^\r\n]*))(?=\r?$)|`+/gm
 const maxDepth = 32
+
+const htmlListBlock = /^<ul\s*>([^]*)<\/ul\s*>$/i
+const htmlListItem = /\s*<li\s*>([^]*?)<\/li\s*>/iy
+const htmlListText = /([^<]+)|<code\s*>([^<]*)<\/code\s*>/iy
+const htmlListLink = /<a\s+href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))\s*>([^]*?)<\/a\s*>/iy
 
 function escaped(text: string, index: number) {
   let start = index
@@ -263,6 +270,91 @@ function summaryContent(nodes: MarkdownNode[]): MarkdownNode[] {
   })
 }
 
+function htmlListContent(text: string, allowLinks: boolean): MarkdownNode[] | undefined {
+  const children: MarkdownNode[] = []
+  let offset = 0
+  while (offset < text.length) {
+    htmlListText.lastIndex = offset
+    const textOrCode = htmlListText.exec(text)
+    if (textOrCode) {
+      const [, plain, code] = textOrCode
+      children.push({
+        type: plain === undefined ? 'inlineCode' : 'text',
+        value: parseEntities(plain ?? code)
+      })
+
+      offset = htmlListText.lastIndex
+      continue
+    }
+
+    if (!allowLinks) {
+      return
+    }
+
+    htmlListLink.lastIndex = offset
+    const link = htmlListLink.exec(text)
+    if (!link) {
+      return
+    }
+
+    offset = htmlListLink.lastIndex
+    const [, doubleQuoted, singleQuoted, unquoted, label] = link
+    const labelNodes = htmlListContent(label, false)
+    if (!labelNodes) {
+      return
+    }
+
+    // Let the shared URL transform validate the decoded attribute directly.
+    const href = parseEntities(doubleQuoted ?? singleQuoted ?? unquoted, { attribute: true })
+    children.push({
+      type: 'disclosureListLink',
+      data: {
+        hName: 'a',
+        hProperties: { href }
+      },
+      children: labelNodes
+    })
+  }
+
+  return children
+}
+
+function parseHtmlList(value: string): MarkdownNode | undefined {
+  // Recognize a complete flat list in the Dependabot format. Unsupported HTML
+  // stays a raw node so that skipHtml handles it as usual.
+  const content = htmlListBlock.exec(value.trim())?.[1].trim()
+  if (!content) {
+    return
+  }
+
+  const items: MarkdownNode[] = []
+  htmlListItem.lastIndex = 0
+  while (htmlListItem.lastIndex < content.length) {
+    const item = htmlListItem.exec(content)
+    if (!item) {
+      return
+    }
+
+    const children = htmlListContent(item[1], true)
+    if (!children) {
+      return
+    }
+
+    items.push({
+      type: 'listItem',
+      children: [{
+        type: 'paragraph',
+        children
+      }]
+    })
+  }
+
+  return {
+    type: 'list',
+    children: items
+  }
+}
+
 function groupDisclosures(tree: MarkdownNode, markers: Map<number, Marker>) {
   if (!tree.children || markers.size === 0) {
     return
@@ -299,7 +391,12 @@ function groupDisclosures(tree: MarkdownNode, markers: Map<number, Marker>) {
       const siblings = stack.at(-1)?.details.children ?? children
       siblings.push(current.details)
     } else {
-      (current?.details.children ?? children).push(node)
+      const siblings = current?.details.children ?? children
+      const list = current && !current.summary && node.type === 'html' && node.value
+        ? parseHtmlList(node.value)
+        : undefined
+
+      siblings.push(list ?? node)
     }
   }
 
