@@ -21,6 +21,7 @@ fn typescript_contracts() {
         PullMergeRequest::decl(&config),
         PullMergeResult::decl(&config),
         RelatedIssueKind::decl(&config),
+        SubIssuePullRequests::decl(&config),
         RelatedIssue::decl(&config),
         IssueMentionKind::decl(&config),
         IssueMention::decl(&config),

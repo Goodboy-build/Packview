@@ -194,6 +194,7 @@ mod tests {
         assert!(serialized.get("reactions").is_none());
         assert!(serialized["relatedIssues"][0].get("updatedAt").is_none());
         assert!(serialized["relatedIssues"][0].get("private").is_none());
+        assert!(serialized["relatedIssues"][0].get("pullRequests").is_none());
     }
 
     #[test]

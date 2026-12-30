@@ -44,7 +44,7 @@ interface ItemDetailProps {
   issueDetailsLoading?: boolean
   linkedItemPending?: boolean
   mergeAction?: ReactNode
-  onOpenRelatedUrl?: (url: string, origin?: HTMLElement) => Promise<void>
+  onOpenRelatedUrl?: (url: string, origin?: HTMLElement, link?: LinkedPullRequest) => Promise<void>
   commentsLoading?: boolean
   commentsError?: string | null
   canComment: boolean
@@ -77,7 +77,7 @@ export function ItemDetail({
   const labelsLabel = item.labels.length ? 'Labels' : 'Tag'
 
   function openLinkedPull(link: LinkedPullRequest, origin: HTMLButtonElement) {
-    return onOpenRelatedUrl ? onOpenRelatedUrl(link.url, origin) : workspaceClient.open(link.url)
+    return onOpenRelatedUrl ? onOpenRelatedUrl(link.url, origin, link) : workspaceClient.open(link.url)
   }
 
   const entries = useMemo(() => discussionTimeline(comments, reviews ?? []), [comments, reviews])
@@ -322,6 +322,7 @@ export function ItemDetail({
             loading={issueDetailsLoading}
             repository={item.repo}
             onOpenRelatedUrl={onOpenRelatedUrl}
+            onOpenLinkedPull={openLinkedPull}
           />
         )}
         {!linkedItemPending && (item.kind === 'issue' || item.kind === 'pull') && (

@@ -111,8 +111,8 @@ export function WorkspaceItemDetail({
         issueDetails={issueDetails.details}
         issueDetailsLoading={issueDetails.loading}
         linkedItemPending={pending}
-        onOpenRelatedUrl={(url, origin) => onOpenRelatedUrl(
-          url, origin, issueDetails.details?.linkedPullRequests?.find(item => item.url === url)
+        onOpenRelatedUrl={(url, origin, link) => onOpenRelatedUrl(
+          url, origin, link ?? issueDetails.details?.linkedPullRequests?.find(item => item.url === url)
         )}
         commentsLoading={loadingDiscussionMarkers || (isPull && item.number !== null && (!pullDiscussion || pullDiscussion.status === 'loading'))}
         commentsError={commentsError}

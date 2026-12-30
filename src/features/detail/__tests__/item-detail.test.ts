@@ -384,6 +384,52 @@ describe('ItemDetail issue relationships', () => {
     expect(markup.indexOf('First reply')).toBeLessThan(markup.indexOf('Second reply'))
   })
 
+  it('shows independent PR counts and actions only for linked sub-issues', () => {
+    const links = issueRelationships.linkedPullRequests ?? []
+    const child = issueRelationships.relatedIssues![0]
+    const markup = renderDetail([], issue, undefined, false, {
+      ...issueRelationships,
+      linkedPullRequests: [],
+      relatedIssues: [
+        {
+          totalCount: 1,
+          links
+        },
+        {
+          totalCount: 2,
+          links: [...links, {
+            ...links[0],
+            number: 55
+          }]
+        },
+        {
+          totalCount: 0,
+          links: []
+        },
+        {
+          totalCount: 101,
+          links
+        }
+      ].map((pullRequests, index) => ({
+        ...child,
+        number: 31 + index,
+        url: `https://github.com/northstar/ui/issues/${31 + index}`,
+        pullRequests
+      })),
+      unavailable: ['relatedIssues']
+    })
+
+    const rows = markup.slice(markup.indexOf('>Sub-issues<'), markup.indexOf('>Mentioned in<')).split('</li>')
+    expect(rows[0]).toMatch(/#31.*?<time.*?<\/button>.*?<button[^>]*aria-label="Open linked pull request northstar\/desktop#54".*?>1<\/span>/s)
+    expect(rows[1]).toContain('aria-label="Show 2 linked pull requests"')
+    expect(rows[1]).toContain('aria-haspopup="menu"')
+    expect(rows[1]).toContain('>2</span>')
+    expect(rows[2]).not.toContain('linked pull request')
+    expect(rows[3]).toContain('101 linked pull requests')
+    expect(rows[3]).not.toContain('Open linked pull request')
+    expect(markup.slice(markup.indexOf('>Mentioned in<'))).not.toContain('linked pull request')
+  })
+
   it.each([false, true])('shows the single cached linked PR byline action (refreshing: %s)', refreshing => {
     const markup = renderDetail([], issue, undefined, false, issueRelationships, refreshing)
     const byline = issueByline(markup)
