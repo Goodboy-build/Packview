@@ -13,6 +13,7 @@ interface IssueLinkedPullsProps {
   links: readonly LinkedPullRequest[]
   issueRepo: string
   byline?: boolean
+  totalCount?: number
   loading?: boolean
   onOpen: (link: LinkedPullRequest, origin: HTMLButtonElement) => Promise<void>
 }
@@ -32,11 +33,11 @@ function pullStateLabel(link: LinkedPullRequest) {
   }
 }
 
-export function IssueLinkedPulls({ links, issueRepo, byline = false, loading = false, onOpen }: IssueLinkedPullsProps) {
+export function IssueLinkedPulls({ links, issueRepo, byline = false, totalCount, loading = false, onOpen }: IssueLinkedPullsProps) {
   const trigger = useRef<HTMLButtonElement>(null)
   const [failed, setFailed] = useState(false)
   const [first] = links
-  if (!first) {
+  if (!first && !totalCount) {
     return loading
       ? (
         <span
@@ -53,7 +54,8 @@ export function IssueLinkedPulls({ links, issueRepo, byline = false, loading = f
       : null
   }
 
-  const actionClass = byline
+  const showLabel = byline || totalCount !== undefined
+  const actionClass = showLabel
     ? 'pack-feed-control inline-flex h-6 shrink-0 items-center gap-1 rounded px-1 font-mono text-[11px] [&&]:text-emerald-400'
     : controlClass
 
@@ -63,17 +65,27 @@ export function IssueLinkedPulls({ links, issueRepo, byline = false, loading = f
     strokeWidth={2.25}
   />
 
-  const indicator = byline
+  const indicator = showLabel
     ? (
       <>
         <LoadingIcon
           loading={loading}
           className='size-4'
         >{icon}</LoadingIcon>
-        <span aria-hidden='true'>{links.length === 1 ? `#${first.number}` : links.length}</span>
+        <span aria-hidden='true'>{totalCount ?? (links.length === 1 ? `#${first.number}` : links.length)}</span>
       </>
     )
     : icon
+
+  // A nested connection can have more links than fit in a single GitHub page.
+  if (totalCount !== undefined && totalCount !== links.length) {
+    return (
+      <span className={actionClass}>
+        {indicator}
+        <span className='sr-only'>{totalCount} linked pull {totalCount === 1 ? 'request' : 'requests'}</span>
+      </span>
+    )
+  }
 
   const failure = failed && (
     <span
@@ -122,7 +134,7 @@ export function IssueLinkedPulls({ links, issueRepo, byline = false, loading = f
         >{indicator}</DropdownMenuTrigger>
         <DropdownMenuContent
           align='end'
-          positionMethod={byline ? 'fixed' : undefined}
+          positionMethod={showLabel ? 'fixed' : undefined}
           className='w-64 max-w-[calc(100vw-1rem)]'
         >
           {links.map(link => (

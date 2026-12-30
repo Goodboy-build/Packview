@@ -199,6 +199,14 @@ pub(crate) enum RelatedIssueKind {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub(crate) struct SubIssuePullRequests {
+    pub total_count: u64,
+    pub links: Vec<LinkedPullRequest>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct RelatedIssue {
     pub kind: RelatedIssueKind,
     pub number: u64,
@@ -212,6 +220,9 @@ pub(crate) struct RelatedIssue {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub private: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub pull_requests: Option<SubIssuePullRequests>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]

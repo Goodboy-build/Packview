@@ -78,7 +78,12 @@ fn isolates_projects_permission_errors_and_preserves_known_empty_sections() {
         Field::reactions(4, false),
         Field::projects(4),
     ];
-    let values = read_fields(&fields, |_| {
+    let values = read_fields(&fields, |pending| {
+        let (query, _) = build_query("acme", "demo", pending);
+        let sub_issues = query.split_once("subIssues(").unwrap().1;
+        assert!(sub_issues
+            .contains("closedByPullRequestsReferences(first: 100, includeClosedPrs: true)"));
+        assert_eq!(sub_issues.matches(LINKED).count(), 1);
         Ok(response(
             json!({
                 "p0": {"number": 4, LINKED: page(json!([]), 0, None)},

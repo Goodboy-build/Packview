@@ -881,6 +881,22 @@ fn verify_issue_metadata(
     let parent = &details.related_issues.as_ref().unwrap()[0];
     assert_eq!(parent.updated_at.as_deref(), Some("2026-03-07T10:00:00Z"));
     assert_eq!(parent.private, Some(true));
+    assert!(parent.pull_requests.is_none());
+    fn child_pulls(
+        details: &crate::models::IssueRelationships,
+    ) -> &crate::models::SubIssuePullRequests {
+        details.related_issues.as_ref().unwrap()[1]
+            .pull_requests
+            .as_ref()
+            .unwrap()
+    }
+    let pulls = child_pulls(&details);
+    assert_eq!(pulls.total_count, 1);
+    assert_eq!(
+        pulls.links[0].url,
+        "https://github.com/acme/service/pull/42"
+    );
+    assert_eq!(pulls.links[0].state, "merged");
     let mention = &details.mentioned_in.as_ref().unwrap()[0];
     assert_eq!(mention.kind, IssueMentionKind::Pull);
     assert_eq!(mention.number, 17);
@@ -919,6 +935,21 @@ fn verify_issue_metadata(
     fs::remove_file(directory.join("details-offline")).unwrap();
     assert_eq!(cached.mentioned_in, details.mentioned_in);
     assert_eq!(cached.reactions, details.reactions);
+    assert_eq!(child_pulls(&cached).links[0].number, 42);
+
+    fs::write(directory.join("child-links-unavailable"), "").unwrap();
+    let partial = refresh_issue_relationships(&reopened, full_name, 3).unwrap();
+    assert_eq!(partial.unavailable, [IssueDetailSection::RelatedIssues]);
+    assert_eq!(child_pulls(&partial).links[0].number, 42);
+    assert_eq!(partial.mentioned_in, details.mentioned_in);
+    assert_eq!(partial.reactions, details.reactions);
+    fs::remove_file(directory.join("child-links-unavailable")).unwrap();
+
+    fs::write(directory.join("no-child-links"), "").unwrap();
+    let cleared = refresh_issue_relationships(&reopened, full_name, 3).unwrap();
+    assert_eq!(child_pulls(&cleared).total_count, 0);
+    assert!(child_pulls(&cleared).links.is_empty());
+    fs::remove_file(directory.join("no-child-links")).unwrap();
 
     fs::write(directory.join("no-mentions-access"), "").unwrap();
     let partial = refresh_issue_relationships(&reopened, full_name, 3).unwrap();

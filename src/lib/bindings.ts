@@ -28,7 +28,9 @@ export type PullMergeResult = { mergedAt: string, updatedAt: string }
 
 export type RelatedIssueKind = 'parent' | 'subIssue' | 'blocking' | 'blockedBy'
 
-export type RelatedIssue = { kind: RelatedIssueKind, number: number, title: string, state: string, url: string, repository: string, updatedAt?: string, private?: boolean }
+export type SubIssuePullRequests = { totalCount: number, links: Array<LinkedPullRequest> }
+
+export type RelatedIssue = { kind: RelatedIssueKind, number: number, title: string, state: string, url: string, repository: string, updatedAt?: string, private?: boolean, pullRequests?: SubIssuePullRequests }
 
 export type IssueMentionKind = 'issue' | 'pull'
 

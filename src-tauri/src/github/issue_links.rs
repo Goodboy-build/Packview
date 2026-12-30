@@ -12,6 +12,7 @@ use crate::models::{
     ClosingIssue, CommentReaction, CommentReactionKind, IssueDetailSection, IssueMention,
     IssueMentionKind, IssueMilestone, IssueProject, IssueRelationships, LinkedPullRequest,
     PullRequestBranches, PullRequestDevelopment, RelatedIssue, RelatedIssueKind,
+    SubIssuePullRequests,
 };
 
 const BATCH_SIZE: usize = 25;
@@ -141,6 +142,11 @@ pub(crate) fn details(
 const ISSUE_SELECTION: &str = "number title state repository { nameWithOwner }";
 const RELATED_SELECTION: &str =
     "number title state updatedAt repository { nameWithOwner isPrivate }";
+const SUB_ISSUE_SELECTION: &str =
+    "number title state updatedAt repository { nameWithOwner isPrivate }
+    closedByPullRequestsReferences(first: 100, includeClosedPrs: true) {
+        totalCount nodes { number title state isDraft repository { nameWithOwner } }
+    }";
 const MENTIONS_SELECTION: &str = "... on CrossReferencedEvent {
     referencedAt
     source {
@@ -159,19 +165,19 @@ fn issue_details(
     let mut values = values.into_iter();
     let linked_pull_requests = map_nodes(values.next().flatten(), PullNode::into_link);
     let milestone = map_nodes(values.next().flatten(), MilestoneNode::into_milestone);
-    let related_issues: Option<Vec<_>> = [
+    // Consume every relationship field before a failed section can short-circuit collect.
+    let related_lists = [
         RelatedIssueKind::Parent,
         RelatedIssueKind::SubIssue,
         RelatedIssueKind::Blocking,
         RelatedIssueKind::BlockedBy,
     ]
-    .into_iter()
     .map(|kind| {
         map_nodes(values.next().flatten(), |node: RelatedNode| {
             node.into_related(&kind)
         })
-    })
-    .collect();
+    });
+    let related_issues: Option<Vec<_>> = related_lists.into_iter().collect();
     let mentioned_in = mention_nodes(values.next().flatten(), full_name, number);
     let reactions = reaction_groups(values.next().flatten());
     let projects = map_nodes(values.next().flatten(), ProjectNode::into_project);
@@ -288,7 +294,11 @@ impl Field {
             paginated: true,
             connection: Some(connection),
             arguments: "",
-            selection: RELATED_SELECTION,
+            selection: if connection == "subIssues" {
+                SUB_ISSUE_SELECTION
+            } else {
+                RELATED_SELECTION
+            },
         }
     }
 
@@ -685,18 +695,33 @@ impl ProjectNode {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct PullConnection {
+    total_count: u64,
+    nodes: Option<Vec<Value>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RelatedNode {
     number: u64,
     title: String,
     state: String,
     repository: NodeRepository,
     updated_at: Option<String>,
+    closed_by_pull_requests_references: Option<PullConnection>,
 }
 
 impl RelatedNode {
     fn into_related(mut self, kind: &RelatedIssueKind) -> Option<RelatedIssue> {
         let updated_at = self.updated_at.take();
         let private = self.repository.is_private;
+        let pull_requests =
+            self.closed_by_pull_requests_references
+                .take()
+                .map(|pulls| SubIssuePullRequests {
+                    total_count: pulls.total_count,
+                    links: map_nodes(pulls.nodes, PullNode::into_link).unwrap_or_default(),
+                });
         let ClosingIssue {
             repository,
             number,
@@ -713,6 +738,7 @@ impl RelatedNode {
             repository,
             updated_at,
             private,
+            pull_requests,
         })
     }
 

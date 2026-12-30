@@ -2,10 +2,11 @@ import { useId, useState } from 'react'
 import { Switch } from '@base-ui/react/switch'
 import { ChevronRight, Lock } from 'lucide-react'
 
-import type { IssueRelationships, RelatedIssue } from '@/lib/bindings'
+import type { IssueRelationships, LinkedPullRequest, RelatedIssue } from '@/lib/bindings'
 
 import { LoadingIcon } from '@/components/ui/loading-icon'
 import { FeedStatus } from '@/features/overview/feed-status'
+import { IssueLinkedPulls } from '@/features/overview/issue-linked-pulls'
 import { cn } from '@/lib/utils'
 
 import { DetailLink } from './issue-details'
@@ -15,9 +16,10 @@ interface IssueReferenceListsProps {
   loading?: boolean
   repository: string
   onOpenRelatedUrl?: (url: string, origin?: HTMLElement) => Promise<void>
+  onOpenLinkedPull: (link: LinkedPullRequest, origin: HTMLButtonElement) => Promise<void>
 }
 
-interface IssueReference extends Pick<RelatedIssue, 'repository' | 'number' | 'title' | 'state' | 'url'> {
+interface IssueReference extends Pick<RelatedIssue, 'repository' | 'number' | 'title' | 'state' | 'url' | 'pullRequests'> {
   kind: 'issue' | 'pull'
   draft?: boolean
   private?: boolean
@@ -66,14 +68,14 @@ function relativeTimestamp(date: number, now: number) {
   return unit ? relativeTime.format(Math.trunc(seconds / unit[1]), unit[0]) : relativeTime.format(0, 'second')
 }
 
-interface ReferenceListProps extends Pick<IssueReferenceListsProps, 'loading' | 'repository' | 'onOpenRelatedUrl'> {
+interface ReferenceListProps extends Omit<IssueReferenceListsProps, 'details'> {
   title: string
   items: readonly IssueReference[]
   mention?: boolean
   canHideClosed?: boolean
 }
 
-function ReferenceList({ title, items, loading, repository, mention = false, canHideClosed = false, onOpenRelatedUrl }: ReferenceListProps) {
+function ReferenceList({ title, items, loading, repository, mention = false, canHideClosed = false, onOpenRelatedUrl, onOpenLinkedPull }: ReferenceListProps) {
   const id = useId()
   const itemsId = `${id}-items`
   const [expanded, setExpanded] = useState(true)
@@ -138,13 +140,20 @@ function ReferenceList({ title, items, loading, repository, mention = false, can
           const state = item.draft && item.state.toLowerCase() === 'open' ? 'draft' : item.state.toLowerCase() || 'unknown'
           const showRepository = !mention && item.repository.toLowerCase() !== repository.toLowerCase()
           const timestamp = item.timestamp ? Date.parse(item.timestamp) : Number.NaN
+          const pulls = item.pullRequests?.totalCount ? item.pullRequests : undefined
           return (
-            <li key={referenceKey(item)}>
+            <li
+              key={referenceKey(item)}
+              className={pulls && 'grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-2'}
+            >
               <DetailLink
                 url={item.url}
                 onOpen={onOpenRelatedUrl}
                 tooltip={mention ? item.title : undefined}
-                className='pack-feed-row flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left text-[13px] leading-snug'
+                className={cn(
+                  'pack-feed-row min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left text-[13px] leading-snug',
+                  pulls ? 'col-span-full row-start-1 grid grid-cols-subgrid' : 'flex'
+                )}
               >
                 <span className='flex shrink-0'>
                   <FeedStatus item={{
@@ -180,12 +189,22 @@ function ReferenceList({ title, items, loading, repository, mention = false, can
                   <time
                     dateTime={item.timestamp}
                     title={fullTime.format(timestamp)}
-                    className='shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground'
+                    className='col-start-4 shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground'
                   >
                     {relativeTimestamp(timestamp, now)}
                   </time>
                 )}
               </DetailLink>
+              {pulls && (
+                <span className='relative col-start-3 row-start-1 inline-flex items-center self-center'>
+                  <IssueLinkedPulls
+                    issueRepo={item.repository}
+                    links={pulls.links}
+                    totalCount={pulls.totalCount}
+                    onOpen={onOpenLinkedPull}
+                  />
+                </span>
+              )}
             </li>
           )
         })}
@@ -195,7 +214,7 @@ function ReferenceList({ title, items, loading, repository, mention = false, can
   )
 }
 
-export function IssueReferenceLists({ details, loading = false, repository, onOpenRelatedUrl }: IssueReferenceListsProps) {
+export function IssueReferenceLists({ details, ...listProps }: IssueReferenceListsProps) {
   const subIssues = uniqueReferences((details?.relatedIssues ?? [])
     .filter(issue => issue.kind === 'subIssue')
     .map(issue => ({
@@ -220,18 +239,14 @@ export function IssueReferenceLists({ details, loading = false, repository, onOp
       <ReferenceList
         title='Sub-issues'
         items={subIssues}
-        loading={loading}
-        repository={repository}
+        {...listProps}
         canHideClosed
-        onOpenRelatedUrl={onOpenRelatedUrl}
       />
       <ReferenceList
         title='Mentioned in'
         items={mentions}
-        loading={loading}
-        repository={repository}
+        {...listProps}
         mention
-        onOpenRelatedUrl={onOpenRelatedUrl}
       />
     </div>
   )

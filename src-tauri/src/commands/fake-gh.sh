@@ -114,8 +114,16 @@ case "$endpoint" in
                 elif [ -f "$PATH/no-mentions" ]; then
                     mentions="$empty"
                 fi
+                child_links='{"totalCount":1,"nodes":[{"number":42,"title":"Fix the service","state":"MERGED","isDraft":false,"repository":{"nameWithOwner":"acme/service"}}]}'
+                if [ -f "$PATH/child-links-unavailable" ]; then
+                    child_links='null'
+                    errors=',"errors":[{"path":["repository","p3","subIssues","nodes",0,"closedByPullRequestsReferences"]}]'
+                elif [ -f "$PATH/no-child-links" ]; then
+                    child_links="$empty"
+                fi
+                children=$(printf '{"totalCount":1,"nodes":[{"number":4,"title":"Child","state":"OPEN","repository":{"nameWithOwner":"acme/demo"},"closedByPullRequestsReferences":%s}],"pageInfo":{"hasNextPage":false,"endCursor":null}}' "$child_links")
                 parent='{"number":25,"title":"Parent","state":"OPEN","updatedAt":"2026-03-07T10:00:00Z","repository":{"nameWithOwner":"acme/other","isPrivate":true}}'
-                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":3,"closedByPullRequestsReferences":%s},"p1":{"number":3,"milestone":%s},"p2":{"number":3,"parent":%s},"p3":{"number":3,"subIssues":%s},"p4":{"number":3,"blocking":%s},"p5":{"number":3,"blockedBy":%s},"p6":{"number":3,"timelineItems":%s},"p7":{"number":3,"reactionGroups":[{"content":"THUMBS_UP","reactors":{"totalCount":1}}]},"p8":{"number":3,"projectItems":%s}}}%s}\n' "$id" "$linked" "$milestone" "$parent" "$empty" "$empty" "$empty" "$mentions" "$projects" "$errors"
+                printf '{"data":{"repository":{"databaseId":"%s","nameWithOwner":"acme/demo","p0":{"number":3,"closedByPullRequestsReferences":%s},"p1":{"number":3,"milestone":%s},"p2":{"number":3,"parent":%s},"p3":{"number":3,"subIssues":%s},"p4":{"number":3,"blocking":%s},"p5":{"number":3,"blockedBy":%s},"p6":{"number":3,"timelineItems":%s},"p7":{"number":3,"reactionGroups":[{"content":"THUMBS_UP","reactors":{"totalCount":1}}]},"p8":{"number":3,"projectItems":%s}}}%s}\n' "$id" "$linked" "$milestone" "$parent" "$children" "$empty" "$empty" "$mentions" "$projects" "$errors"
                 if [ -n "$errors" ]; then
                     exit 1
                 fi
